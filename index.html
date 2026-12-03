@@ -1,0 +1,4434 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#a9c08e">
+<title>Тихая полянка</title>
+<style>
+  :root { --bg: #a9c08e; --panel: #f4efe4; --ink: #5d544b; --accent: #86a77f; --muted: #a39a8f; }
+  html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+  #meadow { display: block; touch-action: none; position: fixed; inset: 0; }
+  #parent { position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+    background: rgba(77, 88, 120, .35); font: 17px/1.4 -apple-system, system-ui, "Segoe UI", sans-serif; color: var(--ink); }
+  #parent.open { display: flex; }
+  .card { background: var(--panel); border-radius: 20px; padding: 22px 24px; width: min(420px, calc(100vw - 32px));
+    max-height: calc(100vh - 32px); overflow: auto; box-shadow: 0 10px 40px rgba(60, 50, 40, .18); }
+  .card h2 { margin: 0 0 4px; font-size: 21px; font-weight: 600; }
+  .card p.sub { margin: 0 0 16px; color: var(--muted); font-size: 14px; }
+  .row { margin: 14px 0; }
+  .row .label { font-size: 14px; color: var(--muted); margin-bottom: 6px; }
+  .seg { display: flex; gap: 6px; flex-wrap: wrap; }
+  .seg button, .btn { font: inherit; border: 0; border-radius: 12px; padding: 10px 14px; background: #e7e0d2; color: var(--ink); cursor: pointer; min-height: 44px; }
+  .seg button.on { background: var(--accent); color: #fbf8f1; }
+  .btn { width: 100%; margin-top: 8px; }
+  .btn.primary { background: var(--accent); color: #fbf8f1; }
+  .btn.danger { background: #ead6cf; }
+  .info { font-size: 13px; color: var(--muted); margin-top: 14px; }
+  #install { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; padding: 16px;
+    background: rgba(77, 88, 120, .35); font: 16px/1.45 -apple-system, system-ui, sans-serif; color: var(--ink); }
+  #install.open { display: flex; }
+  #install .card ol { margin: 8px 0 4px; padding-left: 22px; }
+  #install .card li { margin: 4px 0; }
+  #rotate { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+    background: linear-gradient(#a9c3d6, #e4eadf 55%, #a9c08e 56%); color: var(--ink); font: 17px/1.4 -apple-system, system-ui, sans-serif; text-align: center; }
+  #rotate svg { width: 120px; height: 120px; }
+  #rotate .ph { transform-origin: 60px 60px; animation: turn 4s ease-in-out infinite; }
+  @keyframes turn { 0%, 30% { transform: rotate(0deg); } 60%, 100% { transform: rotate(-90deg); } }
+  @media (prefers-reduced-motion: reduce) { #rotate .ph { animation: none; transform: rotate(-90deg); } }
+  @media (orientation: portrait) and (max-width: 700px) { #rotate { display: flex; } }
+</style>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-title" content="Полянка">
+<meta name="mobile-web-app-capable" content="yes">
+</head>
+<body>
+<canvas id="meadow" aria-label="Тихая полянка"></canvas>
+
+<div id="rotate" aria-live="polite">
+  <svg viewBox="0 0 120 120" aria-hidden="true"><g class="ph"><rect x="38" y="18" width="44" height="84" rx="10" fill="#f4efe4" stroke="#86a77f" stroke-width="4"/><circle cx="60" cy="60" r="9" fill="#efd8a1"/></g></svg>
+  <div>Поверните телефон боком</div>
+</div>
+
+<div id="install" role="dialog" aria-modal="true" aria-labelledby="it">
+  <div class="card">
+    <h2 id="it">Чтобы играть на весь экран</h2>
+    <p class="sub">Сейчас игра открыта в браузере — вокруг кнопки, которые ребёнок может нажать.</p>
+    <ol>
+      <li>Если страница открыта внутри другого приложения (Telegram, почта) — нажмите «•••» и выберите <b>«Открыть в Safari»</b>.</li>
+      <li>В Safari нажмите <b>«Поделиться»</b> → <b>«На экран „Домой“»</b> → «Добавить».</li>
+      <li>Запускайте игру с иконки с ромашкой — она откроется на весь экран, без кнопок и адреса.</li>
+    </ol>
+    <button class="btn primary" id="i-close">Понятно, пока поиграть так</button>
+  </div>
+</div>
+
+<div id="parent" role="dialog" aria-modal="true" aria-labelledby="pt">
+  <div class="card">
+    <h2 id="pt">Для взрослых</h2>
+    <p class="sub">Это меню открывается, если 3 секунды держать палец в левом верхнем углу.</p>
+    <div class="row"><div class="label">Длительность дня (потом наступает ночь)</div>
+      <div class="seg" id="p-day"></div></div>
+    <div class="row"><div class="label">Звук</div>
+      <div class="seg" id="p-sound"></div></div>
+    <div class="row">
+      <button class="btn primary" id="p-close">Вернуться к игре</button>
+      <button class="btn" id="p-full">Во весь экран</button>
+      <button class="btn" id="p-newday">Начать новый день</button>
+      <button class="btn danger" id="p-reset">Очистить сад</button>
+    </div>
+    <div class="info" id="p-info"></div>
+  </div>
+</div>
+
+<script>/* js/config.js */
+/* Тихая полянка — shared constants. Owned by Opus. Modules READ this, never modify. */
+window.Meadow = window.Meadow || {};
+Meadow.C = {
+  W: 1600,            // virtual world width
+  H: 1000,            // virtual world height
+  horizonY: 560,      // where meadow meets the hills
+
+  // Muted, natural palette. Use these (or M.mix between them). No pure #fff / #000.
+  pal: {
+    skyTop: '#a9c3d6', skyBottom: '#e4eadf',
+    hillFar: '#b9cab4', hillNear: '#a3bb98',
+    grass: '#a9c08e', grassDark: '#93ad7c', grassLight: '#bccf9f',
+    soil: '#a88b6e', soilDark: '#8d735b',
+    water: '#94b7bf', waterDeep: '#7ea2ac', waterLight: '#b4cfd2',
+    lily: '#86a77f', lilyDark: '#71926c',
+    sun: '#f5e2b2', moon: '#eee7d3', cloud: '#f3f0e8',
+    bark: '#8d7764', leaf: '#97b183', leafDark: '#7f9c6f',
+    ink: '#5d544b',          // eyes, tiny details. Never large areas.
+    cream: '#f4efe4',        // "white" substitute
+    flowers: ['#e7b7b9', '#efd8a1', '#b9c3e6', '#e8c4a8', '#ccb6da', '#f1ebdf', '#d9a092'],
+    fish: ['#e3a982', '#efc9a2', '#d8b9c4'],
+    frog: '#9dba7e',
+    butterflies: ['#efd8a1', '#ccb6da', '#e7b7b9', '#b9c3e6'],
+    eveningTint: '#f2d3b6',  // multiply overlay color at golden hour
+    night: '#4d5878',        // multiply overlay color at night
+    firefly: '#f3e9a8',
+  },
+
+  // Fixed layout in world coordinates. Modules must use these positions.
+  layout: {
+    tree:  { x: 120, y: 610 },                 // trunk base (landscape.js)
+    bush:  { x: 885, y: 625, r: 70 },          // hedgehog bush, base center (critters.js)
+    pond:  { x: 1180, y: 785, rx: 320, ry: 135 },
+    foodJar: { x: 1490, y: 905 },              // fish food jar (pond.js)
+    lilyPads: [ { x: 1040, y: 760, r: 42 }, { x: 1250, y: 735, r: 36 }, { x: 1330, y: 830, r: 46 } ],
+    spots: [                                   // 7 garden mounds, center of mound top (garden.js)
+      { x: 300, y: 720 }, { x: 470, y: 700 }, { x: 640, y: 722 },
+      { x: 230, y: 870 }, { x: 405, y: 850 }, { x: 580, y: 865 }, { x: 750, y: 845 },
+    ],
+    vase: { x: 100, y: 800 },                  // bouquet vase on a stump (garden.js), base center
+    snailPathY: 965,
+    clouds: [ { x: 380, y: 140 }, { x: 820, y: 210 }, { x: 1230, y: 120 } ],
+    sun:  { x: 1360, y: 150 },
+    moon: { x: 300, y: 140 },
+  },
+
+  timing: {
+    dayMinutesDefault: 15,
+    minTapInterval: 0.25,   // seconds; faster taps are ignored (anti-mashing)
+    eveningStart: 0.72, eveningFull: 0.9, nightFull: 1.0,   // fractions of the day
+  },
+};
+
+</script>
+<script>/* js/engine.js */
+/* Тихая полянка — engine: loop, input, day cycle, persistence, helpers. Owned by Opus. */
+(function () {
+  const M = window.Meadow;
+  const C = M.C;
+
+  /* ---------------- math & random helpers ---------------- */
+  M.lerp = (a, b, t) => a + (b - a) * t;
+  M.clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+  M.smoothstep = (e0, e1, x) => { const t = M.clamp((x - e0) / (e1 - e0)); return t * t * (3 - 2 * t); };
+  M.ease = {
+    inOut: t => (t = M.clamp(t), t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2),
+    out: t => (t = M.clamp(t), 1 - (1 - t) * (1 - t)),
+    in: t => (t = M.clamp(t), t * t),
+    sine: t => (t = M.clamp(t), 0.5 - 0.5 * Math.cos(Math.PI * t)),
+  };
+  /** Frame-rate independent exponential approach of `cur` toward `target`. rate ~ 1..5 is calm. */
+  M.approach = (cur, target, rate, dt) => target + (cur - target) * Math.exp(-rate * dt);
+  M.dist = (ax, ay, bx, by) => Math.hypot(ax - bx, ay - by);
+  M.rand = (a = 0, b = 1) => a + Math.random() * (b - a);
+  M.randInt = (a, b) => Math.floor(M.rand(a, b + 1));
+  M.pick = arr => arr[Math.floor(Math.random() * arr.length)];
+  M.chance = p => Math.random() < p;
+
+  // Smooth 1D value noise in [-1, 1]. Use for organic drift: M.noise(t * 0.2, seed)
+  const hash = n => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+  M.noise = (x, seed = 0) => {
+    const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f);
+    return (M.lerp(hash(i + seed * 57.3), hash(i + 1 + seed * 57.3), u)) * 2 - 1;
+  };
+
+  /* ---------------- colour helpers ---------------- */
+  const rgbCache = {};
+  M.hex2rgb = hex => {
+    if (rgbCache[hex]) return rgbCache[hex];
+    let h = hex.replace('#', '');
+    if (h.length === 3) h = h.split('').map(c => c + c).join('');
+    const n = parseInt(h, 16);
+    return (rgbCache[hex] = [(n >> 16) & 255, (n >> 8) & 255, n & 255]);
+  };
+  /** 'rgba(...)' from a hex colour and alpha. */
+  M.rgba = (hex, a = 1) => { const [r, g, b] = M.hex2rgb(hex); return `rgba(${r},${g},${b},${M.clamp(a)})`; };
+  /** Mix two hex colours, returns hex. */
+  M.mix = (h1, h2, t) => {
+    const a = M.hex2rgb(h1), b = M.hex2rgb(h2); t = M.clamp(t);
+    const c = a.map((v, i) => Math.round(v + (b[i] - v) * t));
+    return '#' + c.map(v => v.toString(16).padStart(2, '0')).join('');
+  };
+
+  /* ---------------- events ---------------- */
+  const listeners = {};
+  M.on = (name, fn) => { (listeners[name] = listeners[name] || []).push(fn); };
+  M.emit = (name, data) => {
+    (listeners[name] || []).forEach(fn => { try { fn(data, M); } catch (e) { reportError('event ' + name, e); } });
+  };
+
+  /* ---------------- sound wrapper (audio.js provides M.audio) ---------------- */
+  M.sound = (name, opts) => {
+    if (!M.settings.sound || !M.audio || !M.audio.play) return null;
+    try { return M.audio.play(name, opts || {}); } catch (e) { reportError('audio ' + name, e); return null; }
+  };
+
+  /* ---------------- persistence ---------------- */
+  const KEY = 'tikhaya-polyanka-v1';
+  const SKEY = 'tikhaya-polyanka-settings-v1';
+  const store = {
+    get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage unavailable: play without saving */ } },
+  };
+  M.settings = Object.assign({ dayMinutes: C.timing.dayMinutesDefault, sound: true, volume: 0.6 }, store.get(SKEY) || {});
+  M.saveSettings = () => store.set(SKEY, M.settings);
+
+  /** Persistent game state. Modules may keep their own keys inside (e.g. M.state.garden). */
+  M.state = store.get(KEY) || {};
+  M.state.v = 1;
+  let saveTimer = null;
+  M.save = () => {
+    if (saveTimer) return;
+    saveTimer = setTimeout(() => { saveTimer = null; M.state.savedAt = Date.now(); store.set(KEY, M.state); }, 400);
+  };
+  const saveNow = () => { M.state.savedAt = Date.now(); store.set(KEY, M.state); };
+
+  /* ---------------- world / day cycle ---------------- */
+  const params = new URLSearchParams((typeof location !== 'undefined' && location.search) || '');
+  const SPEED = parseFloat(params.get('speed')) || 1;          // ?speed=30 for testing
+  M.debug = params.has('debug');
+
+  M.world = { t: 0, dt: 0, phase: 0, evening: 0, night: 0, asleep: false, elapsed: 0 };
+  M.view = { x0: 0, y0: 0, x1: C.W, y1: C.H, scale: 1 };       // visible world rect (may exceed 0..W)
+
+  function initSession() {
+    const s = M.state.session;
+    const now = Date.now();
+    const since = s ? (now - (M.state.savedAt || 0)) / 60000 : Infinity;   // minutes
+    if (s && s.asleep && since < 180) M.world.elapsed = M.settings.dayMinutes * 60;      // still night
+    else if (s && !s.asleep && since < 30) M.world.elapsed = s.elapsed || 0;              // continue today
+    else { M.world.elapsed = 0; M.state.day = (M.state.day || 0) + 1; }
+    if (params.has('phase')) M.world.elapsed = parseFloat(params.get('phase')) * M.settings.dayMinutes * 60;
+    M.state.session = { elapsed: M.world.elapsed, asleep: false };
+  }
+
+  M.newDay = () => {
+    M.world.elapsed = 0; M.world.asleep = false; firedEvening = firedNight = false;
+    M.state.day = (M.state.day || 0) + 1;
+    M.state.session = { elapsed: 0, asleep: false };
+    saveNow();
+    M.emit('newday');
+  };
+
+  let firedEvening = false, firedNight = false;
+  function updateWorld(dt) {
+    const w = M.world, T = C.timing;
+    w.dt = dt; w.t += dt;
+    if (!w.asleep) w.elapsed += dt * SPEED;
+    const dayLen = Math.max(60, M.settings.dayMinutes * 60);
+    w.phase = Math.min(1, w.elapsed / dayLen);
+    w.evening = M.smoothstep(T.eveningStart, T.eveningFull, w.phase);
+    w.night = M.smoothstep(T.eveningFull, T.nightFull, w.phase);
+    if (w.evening > 0 && !firedEvening) { firedEvening = true; M.emit('evening'); }
+    if (w.phase >= 1 && !firedNight) { firedNight = true; w.asleep = true; M.emit('night'); }
+    if (w.phase < C.timing.eveningStart) firedEvening = false;
+    M.state.session = { elapsed: w.elapsed, asleep: w.asleep };
+  }
+
+  /* ---------------- modules ---------------- */
+  M.modules = [];
+  /**
+   * Register a module: { name, layers:[n,...] | layer:n, init(M), update(dt,M), draw(g,M,layer), tap(x,y,M)->bool }
+   * All functions optional. Layers < 90 are tinted by evening/night, layers >= 90 glow above the tint.
+   */
+  M.register = mod => {
+    mod.layers = mod.layers || [mod.layer != null ? mod.layer : 50];
+    M.modules.push(mod);
+  };
+
+  const errored = new Set();
+  function reportError(where, e) {
+    if (errored.has(where)) return;
+    errored.add(where);
+    console.error('[meadow] ' + where + ':', e);
+    if (M.onError) M.onError(where, e);
+  }
+
+  function safe(mod, fn, ...args) {
+    if (!mod[fn] || mod._dead) return undefined;
+    try { return mod[fn](...args); } catch (e) { reportError(mod.name + '.' + fn, e); if (fn === 'init') mod._dead = true; return undefined; }
+  }
+
+  /* ---------------- touch feedback (when nothing else responded) ---------------- */
+  const glows = [];
+  function drawGlows(g) {
+    for (let i = glows.length - 1; i >= 0; i--) {
+      const p = glows[i]; p.age += M.world.dt;
+      const k = p.age / 1.6;
+      if (k >= 1) { glows.splice(i, 1); continue; }
+      g.beginPath();
+      g.arc(p.x, p.y, 14 + 46 * M.ease.out(k), 0, Math.PI * 2);
+      g.strokeStyle = M.rgba(C.pal.cream, 0.32 * (1 - k));
+      g.lineWidth = 3;
+      g.stroke();
+    }
+  }
+
+  /* ---------------- input ---------------- */
+  let lastTap = -1;
+  function handleTap(x, y) {
+    if (M.world.t - lastTap < C.timing.minTapInterval) return;   // anti-mashing
+    lastTap = M.world.t;
+    const order = M.modules.slice().sort((a, b) => Math.max(...b.layers) - Math.max(...a.layers));
+    for (const mod of order) if (safe(mod, 'tap', x, y, M) === true) { M.emit('tap', { x, y, by: mod.name }); return; }
+    glows.push({ x, y, age: 0 });
+    M.sound('tapEmpty', { x });
+    M.emit('tap', { x, y, by: null });
+  }
+  M.tapAt = handleTap;   // used by smoke test
+
+  /* Drag gestures. A module may implement canDrag(x,y,M)->bool. If it returns true on pointerdown,
+     the gesture is held: moving > 22 world units calls dragStart(x0,y0) then dragMove(x,y) …
+     dragEnd(x,y,M,cancelled). Releasing without moving is dispatched as a normal tap. */
+  let gesture = null;
+  const byLayerDesc = () => M.modules.slice().sort((a, b) => Math.max(...b.layers) - Math.max(...a.layers));
+  function pointerDown(x, y) {
+    if (gesture) return;
+    for (const mod of byLayerDesc()) {
+      if (mod.canDrag && safe(mod, 'canDrag', x, y, M) === true) { gesture = { mod, x0: x, y0: y, dragging: false }; return; }
+    }
+    handleTap(x, y);
+  }
+  function pointerMove(x, y) {
+    if (!gesture) return;
+    if (!gesture.dragging) {
+      if (M.dist(x, y, gesture.x0, gesture.y0) < 22) return;
+      gesture.dragging = true;
+      safe(gesture.mod, 'dragStart', gesture.x0, gesture.y0, M);
+    }
+    safe(gesture.mod, 'dragMove', x, y, M);
+  }
+  function pointerUp(x, y, cancelled) {
+    const gs = gesture; gesture = null;
+    if (!gs) return;
+    if (gs.dragging) safe(gs.mod, 'dragEnd', x, y, M, !!cancelled);
+    else if (!cancelled) handleTap(gs.x0, gs.y0);
+  }
+  M._pointer = (type, x, y) => (type === 'down' ? pointerDown(x, y) : type === 'move' ? pointerMove(x, y) : pointerUp(x, y, type === 'cancel'));
+
+  function toWorld(cx, cy) {
+    return { x: (cx - M.view.ox) / M.view.scale, y: (cy - M.view.oy) / M.view.scale };
+  }
+
+  function setupInput(canvas) {
+    let holdTimer = null, activeId = null;
+    const cancelHold = () => { if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; } };
+    const local = e => { const r = canvas.getBoundingClientRect(); return { cx: e.clientX - r.left, cy: e.clientY - r.top }; };
+    canvas.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      if (M.audio && M.audio.unlock) { try { M.audio.unlock(); } catch (err) { /* ignore */ } }
+      const { cx, cy } = local(e);
+      if (cx < 80 && cy < 80) {     // parent corner: hold 3 s
+        cancelHold();
+        holdTimer = setTimeout(() => { holdTimer = null; M.openParentMenu && M.openParentMenu(); }, 3000);
+        return;
+      }
+      if (activeId !== null) return;            // one finger at a time
+      activeId = e.pointerId;
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+      const p = toWorld(cx, cy);
+      pointerDown(p.x, p.y);
+    }, { passive: false });
+    canvas.addEventListener('pointermove', e => {
+      if (e.pointerId !== activeId) return;
+      const { cx, cy } = local(e); const p = toWorld(cx, cy);
+      pointerMove(p.x, p.y);
+    });
+    const end = cancelled => e => {
+      cancelHold();
+      if (e.pointerId !== activeId) return;
+      activeId = null;
+      const { cx, cy } = local(e); const p = toWorld(cx, cy);
+      pointerUp(p.x, p.y, cancelled);
+    };
+    canvas.addEventListener('pointerup', end(false));
+    canvas.addEventListener('pointercancel', end(true));
+    canvas.addEventListener('pointerleave', cancelHold);
+    // no zoom / scroll / context menu / long-press callouts
+    ['touchstart', 'touchmove', 'gesturestart', 'contextmenu', 'dblclick'].forEach(ev =>
+      document.addEventListener(ev, e => { if (e.target === canvas || ev !== 'touchstart') e.preventDefault(); }, { passive: false }));
+  }
+
+  /* ---------------- rendering ---------------- */
+  let canvas, g, dpr = 1;
+  /* Full-bleed camera. The canvas covers the whole screen (incl. notch areas, viewport-fit=cover);
+     the playable world is fitted inside the safe area. On wide phones only the lower MIN_VIS_H
+     world units are guaranteed visible (the empty upper sky is cropped), so the scene is bigger. */
+  const MIN_VIS_H = 740;
+  let probe = null;
+  function safeInsets() {
+    if (!probe) {
+      probe = document.createElement('div');
+      probe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;' +
+        'padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
+      document.body.appendChild(probe);
+    }
+    const s = getComputedStyle(probe), n = v => parseFloat(v) || 0;
+    return { t: n(s.paddingTop), r: n(s.paddingRight), b: n(s.paddingBottom), l: n(s.paddingLeft) };
+  }
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = window.innerWidth, h = window.innerHeight;
+    canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+    canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
+    const ins = safeInsets();
+    const iw = Math.max(1, w - ins.l - ins.r), ih = Math.max(1, h - ins.t - ins.b);
+    const scale = Math.min(iw / C.W, ih / MIN_VIS_H);
+    const ox = ins.l + (iw - C.W * scale) / 2;
+    const oy = ins.t + ih - C.H * scale;              // world bottom sits on the safe-area bottom
+    Object.assign(M.view, { scale, ox, oy, x0: -ox / scale, y0: -oy / scale, x1: (w - ox) / scale, y1: (h - oy) / scale });
+  }
+
+  /* On wide screens the top of the sky is cropped: move clouds, sun and moon down into the visible
+     sky band (computed once, for landscape, before modules init). */
+  function fitSkyLayout(w, h) {
+    const A = Math.max(w, h) / Math.max(1, Math.min(w, h));
+    const visH = M.clamp(C.W / A, MIN_VIS_H, C.H);
+    const top = C.H - visH;
+    if (top <= 1) return;
+    const k = (C.horizonY - top) / C.horizonY;
+    const L = C.layout;
+    [...L.clouds, L.sun, L.moon].forEach(p => { p.y = Math.round(top + 25 + p.y * k * 0.92); });
+    L.moon.x = Math.max(L.moon.x, 560);    // keep the lowered moon clear of the tree canopy
+  }
+
+  function tintColor() {
+    const w = M.world;
+    let c = M.mix('#ffffff', C.pal.eveningTint, w.evening * (1 - w.night));
+    return M.mix(c, C.pal.night, w.night * 0.85);
+  }
+
+  M.layersOrder = [];
+  function buildLayerOrder() {
+    const list = [];
+    M.modules.forEach(mod => mod.layers.forEach(layer => list.push({ mod, layer })));
+    list.sort((a, b) => a.layer - b.layer);
+    M.layersOrder = list;
+  }
+
+  function render() {
+    const v = M.view;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.fillStyle = C.pal.grass;
+    g.fillRect(0, 0, canvas.width, canvas.height);
+    g.setTransform(v.scale * dpr, 0, 0, v.scale * dpr, v.ox * dpr, v.oy * dpr);
+    let tinted = false;
+    for (const { mod, layer } of M.layersOrder) {
+      if (layer >= 90 && !tinted) { applyTint(); tinted = true; }
+      g.save(); safe(mod, 'draw', g, M, layer); g.restore();
+    }
+    if (!tinted) applyTint();
+    drawGlows(g);
+  }
+  function applyTint() {
+    const w = M.world;
+    if (w.evening <= 0.001) return;
+    g.save();
+    g.globalCompositeOperation = 'multiply';
+    g.fillStyle = tintColor();
+    g.fillRect(M.view.x0, M.view.y0, M.view.x1 - M.view.x0, M.view.y1 - M.view.y0);
+    g.restore();
+  }
+
+  let lastT = 0, saveAcc = 0;
+  function frame(now) {
+    const dt = Math.min(0.05, Math.max(0, (now - lastT) / 1000 || 0));
+    lastT = now;
+    step(dt);
+    render();
+    requestAnimationFrame(frame);
+  }
+  function step(dt) {
+    if (M.isPaused && M.isPaused()) dt = 0;
+    updateWorld(dt);
+    for (const mod of M.modules) safe(mod, 'update', dt, M);
+    saveAcc += dt;
+    if (saveAcc > 5) { saveAcc = 0; M.save(); }
+  }
+  M._step = step;   // smoke test
+  M._render = () => render();
+
+  /* ---------------- boot ---------------- */
+  M.boot = (opts = {}) => {
+    initSession();
+    if (opts.headless) {
+      g = opts.ctx; canvas = { width: C.W, height: C.H };
+      Object.assign(M.view, { scale: 1, ox: 0, oy: 0 });
+    } else {
+      canvas = document.getElementById('meadow');
+      g = canvas.getContext('2d');
+      fitSkyLayout(window.innerWidth, window.innerHeight);
+      resize();
+      setTimeout(resize, 300);            // iOS reports safe-area insets a moment after load
+      window.addEventListener('orientationchange', () => setTimeout(resize, 300));
+      window.addEventListener('resize', resize);
+      setupInput(canvas);
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) { saveNow(); M.audio && M.audio.suspend && M.audio.suspend(); }
+        else { lastT = performance.now(); M.audio && M.audio.resume && M.audio.resume(); }
+      });
+      window.addEventListener('pagehide', saveNow);
+    }
+    M.modules.forEach(mod => safe(mod, 'init', M));
+    buildLayerOrder();
+    if (M.world.elapsed >= M.settings.dayMinutes * 60) { M.world.asleep = true; firedEvening = firedNight = true; }
+    if (!opts.headless) { lastT = performance.now(); requestAnimationFrame(frame); }
+  };
+})();
+
+</script>
+<script>/* js/audio.js */
+/* Тихая полянка — audio: all sound synthesized with Web Audio (sine/triangle + filtered noise only). */
+(function () {
+  const M = window.Meadow;
+  const AC = (typeof window !== 'undefined') && (window.AudioContext || window.webkitAudioContext);
+
+  let ctx = null, inp = null, master = null, noiseBuf = null;
+  let ambient = null, rain = null, appliedKey = '';
+  const lastPlayed = {};
+  let voices = [];            // end times (ctx time) of live voices
+  let noteVoices = [];        // end times of live flowerNote voices (own small cap)
+  const THROTTLE = { flowerNote: 0.12 };   // per-name minimum gap (default 0.18 s)
+  const OWN_CAP = { flowerNote: 4 };       // names with their own cap, exempt from the global one
+  let lastTapNote = -1;
+
+  const SCALE = [0, 2, 4, 7, 9];                 // major pentatonic
+  const BASE = 523.25;                           // C5
+  const stepFreq = n => {
+    n = Math.round(n);
+    const oct = Math.floor(n / 5), i = ((n % 5) + 5) % 5;
+    return BASE * Math.pow(2, (oct * 12 + SCALE[i]) / 12);
+  };
+  const rnd = (a, b) => a + Math.random() * (b - a);
+
+  const masterTarget = v => {
+    const s = M.settings || {};
+    const vol = v != null ? v : (s.volume != null ? s.volume : 0.6);
+    return s.sound ? Math.max(0, Math.min(1, vol)) * 0.45 : 0;
+  };
+
+  /* ---------- graph setup ---------- */
+  function build() {
+    ctx = new AC();
+    master = ctx.createGain();
+    master.gain.value = masterTarget();
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5000; lp.Q.value = 0.5;
+    const comp = ctx.createDynamicsCompressor();
+    master.connect(lp); lp.connect(comp); comp.connect(ctx.destination);
+
+    inp = ctx.createGain();
+    const dry = ctx.createGain(); dry.gain.value = 1;
+    inp.connect(dry); dry.connect(master);
+    try {
+      const conv = ctx.createConvolver();
+      const sr = ctx.sampleRate, len = Math.floor(sr * 1.8);
+      const imp = ctx.createBuffer(2, len, sr);
+      for (let c = 0; c < 2; c++) {
+        const d = imp.getChannelData(c);
+        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6);
+      }
+      conv.buffer = imp;
+      const wet = ctx.createGain(); wet.gain.value = 0.18;
+      inp.connect(conv); conv.connect(wet); wet.connect(master);
+    } catch (e) { /* no reverb */ }
+
+    const n = Math.floor(ctx.sampleRate * 2);
+    noiseBuf = ctx.createBuffer(1, n, ctx.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    let prev = 0;
+    for (let i = 0; i < n; i++) { prev = prev * 0.5 + (Math.random() * 2 - 1) * 0.5; d[i] = prev; }
+
+    buildAmbient();
+  }
+
+  function buildAmbient() {
+    const src = ctx.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
+    const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 450; f.Q.value = 0.4;
+    const g = ctx.createGain(); g.gain.value = 0;
+    src.connect(f); f.connect(g); g.connect(inp);
+    const lfo1 = ctx.createOscillator(); lfo1.type = 'sine'; lfo1.frequency.value = 1 / rnd(8, 15);
+    const d1 = ctx.createGain(); d1.gain.value = 0.012;
+    lfo1.connect(d1); d1.connect(g.gain);
+    const lfo2 = ctx.createOscillator(); lfo2.type = 'sine'; lfo2.frequency.value = 1 / rnd(9, 14);
+    const d2 = ctx.createGain(); d2.gain.value = 160;
+    lfo2.connect(d2); d2.connect(f.frequency);
+    src.start(0, Math.random() * 1.5); lfo1.start(); lfo2.start();
+    ambient = { g, d1, last: -1 };
+  }
+
+  /* ---------- voice helpers ---------- */
+  function newVoice(name, opts, dur) {
+    const now = ctx.currentTime;
+    const out = ctx.createGain();
+    let tail = out, pan = null;
+    if (ctx.createStereoPanner && opts.x != null && isFinite(opts.x)) {
+      pan = ctx.createStereoPanner();
+      pan.pan.value = Math.max(-0.4, Math.min(0.4, (opts.x / 1600 * 2 - 1) * 0.4));
+      out.connect(pan); tail = pan;
+    }
+    tail.connect(inp);
+    out.gain.value = opts.vol != null ? Math.max(0, Math.min(1, opts.vol)) : 1;
+    const v = { out, pan, tail, count: 0, now, alive: true };
+    v.track = src => {
+      v.count++;
+      src.onended = () => {
+        try { src.disconnect(); } catch (e) { /* */ }
+        if (--v.count <= 0 && v.alive) {
+          v.alive = false;
+          try { out.disconnect(); if (pan) pan.disconnect(); } catch (e) { /* */ }
+        }
+      };
+    };
+    if (OWN_CAP[name]) noteVoices.push(now + dur); else voices.push(now + dur);
+    return v;
+  }
+
+  /** Soft tone: sine/triangle, attack >= 40 ms, exponential-ish release. */
+  function tone(v, freq, t0, hold, rel, peak, type, glideTo) {
+    const t = v.now + t0;
+    const o = ctx.createOscillator(); o.type = type || 'sine';
+    o.frequency.setValueAtTime(freq, t);
+    if (glideTo) o.frequency.exponentialRampToValueAtTime(glideTo, t + 0.05 + hold + rel * 0.5);
+    const g = ctx.createGain();
+    const atk = 0.05;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(peak, t + atk);
+    g.gain.setTargetAtTime(0, t + atk + hold, rel / 3);
+    o.connect(g); g.connect(v.out);
+    v.track(o);
+    o.start(t); o.stop(t + atk + hold + rel + 0.1);
+    return { o, g };
+  }
+
+  /** Filtered noise burst, attack >= 20 ms. filt: [type, freq, Q, optional endFreq]. */
+  function noise(v, t0, hold, rel, peak, filt, atk) {
+    const t = v.now + t0;
+    atk = Math.max(0.02, atk || 0.02);
+    const s = ctx.createBufferSource(); s.buffer = noiseBuf;
+    const f = ctx.createBiquadFilter(); f.type = filt[0]; f.Q.value = filt[2] || 0.7;
+    f.frequency.setValueAtTime(filt[1], t);
+    if (filt[3]) f.frequency.exponentialRampToValueAtTime(filt[3], t + atk + hold + rel * 0.5);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(peak, t + atk);
+    g.gain.setTargetAtTime(0, t + atk + hold, rel / 3);
+    s.connect(f); f.connect(g); g.connect(v.out);
+    v.track(s);
+    s.start(t, Math.random() * 1.5); s.stop(t + atk + hold + rel + 0.1);
+    return { s, g };
+  }
+
+  /* ---------- sounds ---------- */
+  const P = o => (o.pitch | 0);
+  const SOUNDS = {
+    tapEmpty(o) {
+      let n; do { n = Math.floor(rnd(2, 8)); } while (n === lastTapNote);
+      lastTapNote = n;
+      const v = newVoice('tapEmpty', o, 1.4);
+      tone(v, stepFreq(n + P(o)), 0, 0.05, 0.9, 0.15, 'sine');
+      return null;
+    },
+    plant(o) {
+      const v = newVoice('plant', o, 0.8);
+      noise(v, 0, 0.04, 0.12, 0.3, ['lowpass', 380, 0.7], 0.02);
+      tone(v, 120, 0, 0.02, 0.15, 0.2, 'sine', 80);
+      tone(v, stepFreq(3 + P(o)), 0.1, 0.05, 0.5, 0.07, 'sine');
+      return null;
+    },
+    water(o) {
+      const v = newVoice('water', o, 2);
+      const tn = noise(v, 0, 1.2, 0.4, 0.07, ['bandpass', 2400, 0.8], 0.15);
+      for (let t = 0.1; t < 1.5; t += rnd(0.06, 0.12)) {
+        tn.g.gain.setTargetAtTime(rnd(0.03, 0.09), v.now + t, 0.03);
+      }
+      for (let i = 0; i < 6; i++) {
+        tone(v, rnd(900, 1500), rnd(0.1, 1.4), 0.0, 0.08, 0.025, 'sine', rnd(1200, 1800));
+      }
+      return null;
+    },
+    grow(o) {
+      const v = newVoice('grow', o, 1.6);
+      const p = P(o);
+      tone(v, stepFreq(p), 0, 0.05, 0.7, 0.13, 'sine');
+      tone(v, stepFreq(p + 2), 0.17, 0.05, 0.9, 0.13, 'triangle');
+      return null;
+    },
+    bloom(o) {
+      const v = newVoice('bloom', o, 2.2);
+      const p = P(o);
+      [0, 2, 4].forEach((s, i) => {
+        tone(v, stepFreq(p + s), i * 0.15, 0.08, 1.1, 0.12, i % 2 ? 'triangle' : 'sine');
+      });
+      return null;
+    },
+    ripple(o) {
+      const v = newVoice('ripple', o, 0.9);
+      tone(v, 340 * Math.pow(2, P(o) / 12), 0, 0.02, 0.35, 0.18, 'sine', 190);
+      noise(v, 0, 0.03, 0.2, 0.05, ['lowpass', 900, 0.7], 0.03);
+      return null;
+    },
+    bubble(o) {
+      const v = newVoice('bubble', o, 0.5);
+      const f = rnd(450, 650);
+      tone(v, f, 0, 0.0, 0.12, 0.1, 'sine', f * 1.7);
+      return null;
+    },
+    sprinkle(o) {
+      const v = newVoice('sprinkle', o, 1);
+      for (let i = 0; i < 7; i++) {
+        noise(v, rnd(0, 0.5), 0.01, 0.05, 0.07, ['bandpass', rnd(3200, 4500), 1.2], 0.02);
+      }
+      return null;
+    },
+    frog(o) {
+      const v = newVoice('frog', o, 0.8);
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 800;
+      const a = tone(v, 200, 0, 0.07, 0.18, 0.2, 'triangle', 140);
+      tone(v, 250, 0.2, 0.04, 0.2, 0.15, 'triangle', 170);
+      void lp; void a;
+      return null;
+    },
+    hop(o) {
+      const v = newVoice('hop', o, 0.8);
+      noise(v, 0, 0.1, 0.3, 0.07, ['bandpass', 500, 0.8, 1600], 0.06);
+      return null;
+    },
+    cloud(o) {
+      const v = newVoice('cloud', o, 2);
+      const p = P(o);
+      tone(v, stepFreq(p + 7), 0, 0.05, 1.0, 0.1, 'sine');
+      tone(v, stepFreq(p + 9), 0.14, 0.05, 1.2, 0.09, 'sine');
+      noise(v, 0, 0.1, 0.5, 0.03, ['bandpass', 3000, 0.8], 0.1);
+      return null;
+    },
+    rainbow(o) {
+      const v = newVoice('rainbow', o, 5);
+      const p = P(o);
+      [0, 2, 3, 5].forEach((s, i) => {
+        const f = stepFreq(p + s - 5);
+        tone(v, f, i * 0.3, 0.6, 2.4, 0.05, 'sine');
+        tone(v, f * 1.004, i * 0.3, 0.6, 2.4, 0.04, 'sine');
+      });
+      return null;
+    },
+    leaf(o) {
+      const v = newVoice('leaf', o, 1);
+      for (let i = 0; i < 3; i++) {
+        noise(v, i * 0.16, 0.05, 0.25, 0.08 - i * 0.015, ['bandpass', rnd(2600, 3600), 0.7], 0.08);
+      }
+      return null;
+    },
+    hedgehog(o) {
+      const v = newVoice('hedgehog', o, 0.7);
+      for (let i = 0; i < 3; i++) {
+        noise(v, i * 0.14, 0.02, 0.07, 0.06, ['bandpass', 2600, 1.5, 3400], 0.02);
+      }
+      return null;
+    },
+    butterfly(o) {
+      const v = newVoice('butterfly', o, 1);
+      const t = tone(v, stepFreq(8 + P(o)), 0, 0.2, 0.6, 0.07, 'sine');
+      const lfo = ctx.createOscillator(); lfo.frequency.value = 7;
+      const dep = ctx.createGain(); dep.gain.value = 0.02;
+      lfo.connect(dep); dep.connect(t.g.gain);
+      v.track(lfo); lfo.start(v.now); lfo.stop(v.now + 1);
+      return null;
+    },
+    snail(o) {
+      const v = newVoice('snail', o, 1.6);
+      tone(v, stepFreq(-4 + P(o)), 0, 0.15, 0.9, 0.17, 'triangle');
+      return null;
+    },
+    firefly(o) {
+      const v = newVoice('firefly', o, 1.2);
+      tone(v, stepFreq(10 + P(o)), 0, 0.1, 0.7, 0.045, 'sine');
+      return null;
+    },
+    night(o) {
+      const steps = [2, 1, 0, 1, 2, 3, 2];
+      const v = newVoice('night', o, 6);
+      steps.forEach((s, i) => {
+        tone(v, stepFreq(s + P(o) - 5), i * 0.75, 0.2, i === steps.length - 1 ? 2.2 : 1.0, 0.1, i % 2 ? 'sine' : 'triangle');
+      });
+      return null;
+    },
+    moon(o) {
+      const v = newVoice('moon', o, 3.5);
+      const f = stepFreq(-5 + P(o));
+      tone(v, f, 0, 0.1, 2.4, 0.16, 'sine');
+      tone(v, f * 2.4, 0, 0.05, 1.2, 0.04, 'sine');
+      return null;
+    },
+    /* ---------- v2 sounds ---------- */
+    flowerNote(o) {
+      // kalimba / music-box: sine fundamental + quieter partials that die faster
+      const n = Math.max(0, Math.min(11, Math.round(+o.pitch || 0)));
+      const oct = Math.floor(n / 5), i = n % 5;
+      const f = 261.63 * Math.pow(2, (oct * 12 + SCALE[i]) / 12);
+      const v = newVoice('flowerNote', o, 1.7);
+      tone(v, f, 0, 0.0, 1.5, 0.17, 'sine');
+      tone(v, f * 2, 0, 0.0, 0.7, 0.05, 'sine');
+      tone(v, f * 3.01, 0, 0.0, 0.35, 0.02, 'sine');
+      return null;
+    },
+    magic(o) {
+      const v = newVoice('magic', o, 3.2);
+      const p = P(o);
+      [0, 2, 4, 5].forEach((s, i) => {
+        const f = stepFreq(p + s);
+        tone(v, f, i * 0.18, 0.1, 1.4, 0.07, i % 2 ? 'triangle' : 'sine');
+        tone(v, f * 1.005, i * 0.18, 0.1, 1.4, 0.03, 'sine');
+      });
+      // very soft pad
+      [stepFreq(p - 5), stepFreq(p - 3)].forEach(f => {
+        tone(v, f, 0, 1.0, 1.4, 0.035, 'sine');
+      });
+      noise(v, 0.2, 0.5, 1.2, 0.015, ['bandpass', 3500, 0.8], 0.3);
+      return null;
+    },
+    puff(o) {
+      const v = newVoice('puff', o, 1.6);
+      noise(v, 0, 0.3, 0.7, 0.06, ['bandpass', 700, 0.8, 2200], 0.2);
+      return null;
+    },
+    seedLand(o) {
+      const v = newVoice('seedLand', o, 1);
+      tone(v, stepFreq(7 + P(o)), 0, 0.02, 0.4, 0.05, 'sine');
+      return null;
+    },
+    pick(o) {
+      const v = newVoice('pick', o, 0.7);
+      const f = stepFreq(3 + P(o));
+      tone(v, f, 0, 0.0, 0.3, 0.1, 'triangle', f * 1.25);
+      noise(v, 0, 0.01, 0.06, 0.03, ['bandpass', 2800, 1.0], 0.02);
+      return null;
+    },
+    vase(o) {
+      const v = newVoice('vase', o, 2);
+      const p = P(o);
+      tone(v, stepFreq(8 + p), 0, 0.0, 0.5, 0.04, 'sine');
+      tone(v, stepFreq(8 + p) * 2.76, 0, 0.0, 0.2, 0.012, 'sine');
+      tone(v, stepFreq(1 + p), 0.1, 0.05, 1.1, 0.1, 'triangle');
+      return null;
+    },
+    return(o) {
+      const v = newVoice('return', o, 1.6);
+      const p = P(o);
+      tone(v, stepFreq(p + 4), 0, 0.05, 0.6, 0.08, 'sine');
+      tone(v, stepFreq(p + 2), 0.22, 0.05, 0.8, 0.07, 'sine');
+      noise(v, 0, 0.1, 0.5, 0.02, ['bandpass', 1500, 0.8, 600], 0.1);
+      return null;
+    },
+    munch(o) {
+      const v = newVoice('munch', o, 0.8);
+      const k = 2 + Math.floor(Math.random() * 2);
+      for (let i = 0; i < k; i++) {
+        noise(v, i * rnd(0.11, 0.16), 0.005, 0.04, 0.025, ['bandpass', rnd(1400, 2000), 1.2], 0.02);
+      }
+      return null;
+    },
+    cocoon(o) {
+      const v = newVoice('cocoon', o, 2.2);
+      const f = stepFreq(-5 + P(o));
+      tone(v, f, 0, 0.3, 1.4, 0.13, 'sine');
+      tone(v, f * 2, 0, 0.2, 1.0, 0.025, 'triangle');
+      return null;
+    },
+    emerge(o) {
+      const v = newVoice('emerge', o, 2.6);
+      const p = P(o);
+      [0, 2, 4].forEach((s, i) => {
+        tone(v, stepFreq(p + s + 2), i * 0.2, 0.06, 0.9, 0.08, i % 2 ? 'triangle' : 'sine');
+      });
+      noise(v, 0.2, 0.3, 0.9, 0.02, ['bandpass', 3800, 0.8, 5000], 0.2);
+      return null;
+    },
+  };
+
+  function playRain(o) {
+    const now = ctx.currentTime;
+    const dur = o.duration > 0 ? o.duration : 8;
+    if (rain && !rain.stopped) { rain.endAt = Math.max(rain.endAt, now + dur); return rain.handle; }
+    const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.loop = true;
+    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 500;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3200;
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, now);
+    const peak = 0.1 * (o.vol != null ? Math.max(0, Math.min(1, o.vol)) : 1);
+    g.gain.linearRampToValueAtTime(peak, now + 1);
+    s.connect(hp); hp.connect(lp); lp.connect(g);
+    let tail = g;
+    if (ctx.createStereoPanner && o.x != null && isFinite(o.x)) {
+      const p = ctx.createStereoPanner(); p.pan.value = Math.max(-0.4, Math.min(0.4, (o.x / 1600 * 2 - 1) * 0.4));
+      g.connect(p); tail = p;
+    }
+    tail.connect(inp);
+    const r = { stopped: false, endAt: now + dur, src: s, g, tail };
+    r.stop = () => {
+      if (r.stopped) return;
+      r.stopped = true;
+      try {
+        const t = ctx.currentTime;
+        g.gain.cancelScheduledValues(t);
+        g.gain.setValueAtTime(Math.max(g.gain.value, 0.0001), t);
+        g.gain.setTargetAtTime(0, t, 0.6);
+        s.stop(t + 2.6);
+      } catch (e) { /* */ }
+    };
+    s.onended = () => { try { s.disconnect(); g.disconnect(); tail.disconnect(); } catch (e) { /* */ } if (rain === r) rain = null; };
+    r.handle = { stop: r.stop };
+    s.start(0, Math.random() * 1.5);
+    rain = r;
+    return r.handle;
+  }
+
+  /* ---------- public API ---------- */
+  const audio = {
+    unlock() {
+      try {
+        if (!AC) return;
+        if (!ctx) build();
+        if (ctx.state === 'suspended') ctx.resume();
+      } catch (e) { /* never throw */ }
+    },
+    play(name, opts) {
+      try {
+        if (!ctx || !AC) return null;
+        opts = opts || {};
+        if (name !== 'rain' && !SOUNDS[name]) return null;
+        if (ctx.state === 'suspended') return null;
+        if (name === 'rain') return playRain(opts);
+        const now = ctx.currentTime;
+        if (lastPlayed[name] != null && now - lastPlayed[name] < (THROTTLE[name] || 0.18)) return null;
+        if (OWN_CAP[name]) {
+          noteVoices = noteVoices.filter(e => e > now);
+          if (noteVoices.length >= OWN_CAP[name]) return null;
+        } else {
+          voices = voices.filter(e => e > now);
+          if (voices.length >= 6) return null;
+        }
+        lastPlayed[name] = now;
+        return SOUNDS[name](opts) || null;
+      } catch (e) { return null; }
+    },
+    setVolume(v) {
+      try {
+        if (!ctx) return;
+        master.gain.setTargetAtTime(masterTarget(v), ctx.currentTime, 0.08);
+      } catch (e) { /* */ }
+    },
+    suspend() { try { if (ctx) ctx.suspend(); } catch (e) { /* */ } },
+    resume() { try { if (ctx) ctx.resume(); } catch (e) { /* */ } },
+  };
+  M.audio = audio;
+
+  M.on('night', () => { audio.play('night', {}); });
+
+  M.register({
+    name: 'audio',
+    layer: -100,
+    update(dt, MM) {
+      if (!ctx) return;
+      const s = MM.settings || {};
+      const key = (s.sound ? 1 : 0) + ':' + s.volume;
+      if (key !== appliedKey) {
+        appliedKey = key;
+        master.gain.setTargetAtTime(masterTarget(), ctx.currentTime, 0.08);
+      }
+      const night = (MM.world && MM.world.night) || 0;
+      const amb = s.sound ? 0.035 * (1 - 0.75 * night) : 0;
+      // Review: update only on real change (avoid piling automation events every frame),
+      // and scale LFO depth with the base so the wind never stays audible when sound is off.
+      if (Math.abs(amb - ambient.last) > 0.0005 || (amb === 0 && ambient.last !== 0)) {
+        ambient.last = amb;
+        ambient.g.gain.setTargetAtTime(amb, ctx.currentTime, 1.2);
+        ambient.d1.gain.setTargetAtTime(amb * 0.35, ctx.currentTime, 1.2);
+      }
+      if (rain && !rain.stopped && ctx.currentTime >= rain.endAt) rain.stop();
+      if (!s.sound && rain && !rain.stopped) rain.stop();
+    },
+  });
+})();
+
+</script>
+<script>/* js/landscape.js */
+/* Тихая полянка — landscape: sky, sun, hills, ground, tree, clouds, rain, rainbow, moon, stars. */
+(function () {
+  const M = window.Meadow, C = M.C, P = C.pal, L = C.layout;
+  const TAU = Math.PI * 2;
+
+  /* ---------- seeded random ---------- */
+  function rng(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a = (a + 0x6D2B79F5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  /* ---------- terrain curves ---------- */
+  const hillFar = x => 480 + 26 * Math.sin(x * 0.0042 + 0.8) + 16 * Math.sin(x * 0.0111 + 2.1) + 7 * Math.sin(x * 0.023 + 4);
+  const hillNear = x => 525 + 14 * Math.sin(x * 0.0063 + 3.0) + 9 * Math.sin(x * 0.0147 + 1.0) + 4 * Math.sin(x * 0.031);
+  const groundTop = x => C.horizonY + 5 * Math.sin(x * 0.010) + 3 * Math.sin(x * 0.027 + 1);
+
+  /* ---------- state ---------- */
+  const CLOUD_SHAPE = [[-78, 14, 38], [-38, -8, 52], [10, -22, 58], [58, -4, 48], [92, 16, 34], [0, 14, 50]];
+  const clouds = [];
+  let rain = null;            // { i, t, dur, x0, x1, acc, snd }
+  let drops = [], splashes = [];
+  let rainbow = null;         // { t }
+  let rainedToday = false;
+  let rustle = 0;
+  let leaves = [];
+  let moonT = 99;
+  let tufts = [], patches = [], flowerDots = [], stars = [], canopy = [], hillTrees = [];
+
+  const CANOPY = { x: 140, y: 390 };
+  const RB_COLORS = ['#e0aaa6', '#e8c4a0', '#eedfa6', '#b9d1a6', '#a9c3d6', '#c4b3d8'];
+
+  function cloudPos(c) {
+    const t = M.world.t;
+    return {
+      x: c.bx + 60 * M.noise(t * 0.025, c.seed) + c.nx,
+      y: c.by + 12 * M.noise(t * 0.03, c.seed + 9),
+    };
+  }
+
+  function nearPond(x, y, m) {
+    const p = L.pond;
+    const a = (x - p.x) / (p.rx + m), b = (y - p.y) / (p.ry + m);
+    return a * a + b * b < 1;
+  }
+  function blockedGround(x, y) {
+    if (nearPond(x, y, 30)) return true;
+    for (const s of L.spots) if (M.dist(x, y, s.x, s.y) < 80) return true;
+    if (M.dist(x, y, L.bush.x, L.bush.y) < L.bush.r + 45) return true;
+    if (M.dist(x, y, L.foodJar.x, L.foodJar.y) < 70) return true;
+    return false;
+  }
+
+  function resetDay() {
+    if (rain && rain.snd && rain.snd.stop) { try { rain.snd.stop(); } catch (e) { /* ignore */ } }
+    rain = null; drops = []; splashes = []; rainbow = null; leaves = [];
+    rainedToday = false; rustle = 0;
+    clouds.forEach(c => { c.sw = 0; c.tint = 0; c.nx = 0; });
+  }
+
+  /* ---------- init ---------- */
+  function init() {
+    L.clouds.forEach((p, i) => clouds.push({ bx: p.x, by: p.y, seed: i * 3.1 + 1, sw: 0, tint: 0, nx: 0 }));
+
+    const v = M.view;
+    const x0 = Math.min(v.x0, 0) - 40, x1 = Math.max(v.x1, C.W) + 40;
+    const yb = Math.max(v.y1, C.H);
+    const r = rng(20261203);
+
+    // ground patches
+    for (let i = 0; i < 9; i++) {
+      patches.push({
+        x: x0 + r() * (x1 - x0), y: 600 + r() * (yb - 600),
+        rx: 130 + r() * 150, ry: 30 + r() * 40,
+        light: i % 2 === 0, a: 0.26 + r() * 0.12,
+      });
+    }
+
+    // grass tufts (sparse, irregular, away from pond / mounds / bush)
+    let guard = 0;
+    while (tufts.length < 25 && guard++ < 3000) {
+      const x = x0 + 30 + r() * (x1 - x0 - 60), y = 585 + r() * (Math.min(yb - 30, 940) - 585);
+      if (blockedGround(x, y)) continue;
+      if (tufts.some(t => M.dist(x, y, t.x, t.y) < 110)) continue;
+      const n = 4 + Math.floor(r() * 3), blades = [];
+      for (let k = 0; k < n; k++) {
+        blades.push({ dx: (k - (n - 1) / 2) * (4 + r() * 3) + (r() - 0.5) * 4, h: 16 + r() * 18, lean: (r() - 0.5) * 14 });
+      }
+      tufts.push({
+        x, y, blades, ph: r() * TAU, per: 4.5 + r() * 3,
+        col: M.mix(P.grassDark, P.leafDark, r() * 0.5), s: 0.8 + y / 1500,
+      });
+    }
+
+    // tiny wildflowers near horizon
+    guard = 0;
+    while (flowerDots.length < 14 && guard++ < 500) {
+      const x = x0 + r() * (x1 - x0), y = 572 + r() * 55;
+      if (M.dist(x, y, L.bush.x, L.bush.y) < L.bush.r + 40) continue;
+      flowerDots.push({ x, y, col: P.flowers[Math.floor(r() * P.flowers.length)], r: 2 + r() * 1.2 });
+    }
+
+    // stars: fractions of view, mapped at draw time
+    for (let i = 0; i < 25; i++) {
+      stars.push({
+        u: r(), v: r(), r: 1.5 + r() * 1.6,
+        ph: r() * TAU, per: 6 + r() * 4, amp: 0.15 + r() * 0.05,
+      });
+    }
+
+    // tree canopy puffs (relative to canopy centre)
+    const puff = (n, dMax, rMin, rMax, col, a, upBias) => {
+      for (let i = 0; i < n; i++) {
+        const ang = r() * TAU, d = Math.sqrt(r()) * dMax;
+        canopy.push({
+          x: Math.cos(ang) * d - upBias * 0.4, y: Math.sin(ang) * d - upBias,
+          r: rMin + r() * (rMax - rMin), col, a, ph: r() * TAU,
+        });
+      }
+    };
+    puff(11, 95, 70, 90, P.leafDark, 1, 0);
+    puff(13, 90, 55, 80, P.leaf, 1, 5);
+    puff(8, 80, 28, 48, P.grassLight, 0.65, 30);
+    puff(5, 70, 40, 55, M.mix(P.leafDark, P.bark, 0.2), 0.5, -35);
+
+    // distant trees / bushes on the near hill
+    [[330, 26], [560, 20], [985, 30], [1330, 24], [1510, 28], [-60, 30]].forEach(([x, rr]) => {
+      hillTrees.push({ x, r: rr, col: M.mix(P.hillNear, P.leafDark, 0.45) });
+    });
+
+    M.on('newday', resetDay);
+  }
+
+  /* ---------- update ---------- */
+  function spawnDrop(cx0, cx1, cy) {
+    if (drops.length >= 28) return;
+    drops.push({
+      x: M.rand(cx0, cx1), y: cy + 45, vy: M.rand(170, 230),
+      landY: M.rand(680, 960), age: 0,
+    });
+  }
+
+  function update(dt) {
+    const w = M.world;
+
+    // clouds
+    clouds.forEach((c, i) => {
+      const isRain = rain && rain.i === i;
+      const swTarget = isRain && rain.t < 1.6 ? 1 : 0;
+      c.sw = M.approach(c.sw, swTarget, 3.2, dt);
+      c.tint = M.approach(c.tint, isRain ? 1 : 0, 1.2, dt);
+      c.nx = M.approach(c.nx, c.nxT || 0, 1.5, dt);
+      if (c.nxT && Math.abs(c.nx - c.nxT) < 2) c.nxT = 0;
+    });
+
+    // rain
+    if (rain) {
+      rain.t += dt;
+      const env = M.smoothstep(0, 1.2, rain.t) * (1 - M.smoothstep(rain.dur - 1.5, rain.dur, rain.t));
+      rain.acc += dt * 6.5 * env * M.rand(0.6, 1.4);
+      const cy = cloudPos(clouds[rain.i]).y;
+      while (rain.acc >= 1) { rain.acc -= 1; spawnDrop(rain.x0, rain.x1, cy); }
+      if (rain.t >= rain.dur) {
+        const startBow = w.evening < 0.2 && w.night < 0.1 && (!rainedToday || M.chance(0.5));
+        rainedToday = true;
+        rain = null;
+        if (startBow && !rainbow) { rainbow = { t: 0 }; M.sound('rainbow', { x: 800 }); }
+      }
+    }
+    for (let i = drops.length - 1; i >= 0; i--) {
+      const d = drops[i];
+      d.age += dt; d.y += d.vy * dt;
+      if (d.y >= d.landY) { splashes.push({ x: d.x, y: d.landY, t: 0 }); drops.splice(i, 1); }
+    }
+    for (let i = splashes.length - 1; i >= 0; i--) {
+      splashes[i].t += dt;
+      if (splashes[i].t > 0.9) splashes.splice(i, 1);
+    }
+    if (splashes.length > 40) splashes.splice(0, splashes.length - 40);
+
+    // rainbow
+    if (rainbow) { rainbow.t += dt; if (rainbow.t > 16) rainbow = null; }
+
+    // tree
+    rustle = M.approach(rustle, 0, 1.6, dt);
+    if (rustle < 0.002) rustle = 0;
+    for (let i = leaves.length - 1; i >= 0; i--) {
+      leaves[i].t += dt;
+      if (leaves[i].t > 7) leaves.splice(i, 1);
+    }
+
+    moonT += dt;
+  }
+
+  /* ---------- drawing helpers ---------- */
+  function drawSky(g) {
+    const v = M.view, w = M.world;
+    const top = Math.min(v.y0, 0) - 10, x0 = Math.min(v.x0, 0) - 10, x1 = Math.max(v.x1, C.W) + 10;
+    const gr = g.createLinearGradient(0, top, 0, C.horizonY + 30);
+    gr.addColorStop(0, P.skyTop);
+    gr.addColorStop(1, P.skyBottom);
+    g.fillStyle = gr;
+    g.fillRect(x0, top, x1 - x0, C.horizonY + 40 - top);
+
+    // sun
+    const a = 1 - w.night;
+    if (a < 0.01) return;
+    const sx = L.sun.x, sy = M.lerp(L.sun.y, 520, M.ease.sine(w.evening) * 0.9);
+    const col = M.mix(P.sun, '#f1c8a2', w.evening);
+    const breath = 1 + 0.03 * Math.sin(w.t * TAU / 9);
+    const hr = 270 * breath;
+    const halo = g.createRadialGradient(sx, sy, 20, sx, sy, hr);
+    halo.addColorStop(0, M.rgba(col, 0.38 * a));
+    halo.addColorStop(0.45, M.rgba(col, 0.13 * a));
+    halo.addColorStop(1, M.rgba(col, 0));
+    g.fillStyle = halo;
+    g.fillRect(sx - hr, sy - hr, hr * 2, hr * 2);
+    const disc = g.createRadialGradient(sx, sy, 8, sx, sy, 60);
+    disc.addColorStop(0, M.rgba(M.mix(col, P.cream, 0.4), 0.95 * a));
+    disc.addColorStop(0.8, M.rgba(col, 0.9 * a));
+    disc.addColorStop(1, M.rgba(col, 0.55 * a));
+    g.fillStyle = disc;
+    g.beginPath(); g.arc(sx, sy, 58, 0, TAU); g.fill();
+  }
+
+  function hillPath(g, fn, x0, x1, bottom) {
+    g.beginPath();
+    g.moveTo(x0, bottom);
+    for (let x = x0; x <= x1 + 20; x += 20) g.lineTo(x, fn(x));
+    g.lineTo(x1 + 20, bottom);
+    g.closePath();
+  }
+
+  function drawHills(g) {
+    const v = M.view;
+    const x0 = Math.min(v.x0, 0) - 30, x1 = Math.max(v.x1, C.W) + 30;
+    let gr = g.createLinearGradient(0, 430, 0, 580);
+    gr.addColorStop(0, P.hillFar);
+    gr.addColorStop(1, M.mix(P.hillFar, P.skyBottom, 0.45));
+    g.fillStyle = gr;
+    hillPath(g, hillFar, x0, x1, 620);
+    g.fill();
+
+    gr = g.createLinearGradient(0, 495, 0, 580);
+    gr.addColorStop(0, P.hillNear);
+    gr.addColorStop(1, M.mix(P.hillNear, P.grass, 0.5));
+    g.fillStyle = gr;
+    hillPath(g, hillNear, x0, x1, 620);
+    g.fill();
+
+    hillTrees.forEach(t => {
+      const y = hillNear(t.x) + 6;
+      g.fillStyle = M.rgba(t.col, 0.85);
+      g.beginPath(); g.arc(t.x, y - t.r * 0.7, t.r, 0, TAU); g.fill();
+      g.beginPath(); g.arc(t.x + t.r * 0.8, y - t.r * 0.35, t.r * 0.72, 0, TAU); g.fill();
+      g.fillStyle = M.rgba(M.mix(t.col, P.grassLight, 0.5), 0.5);
+      g.beginPath(); g.arc(t.x - t.r * 0.25, y - t.r * 0.95, t.r * 0.55, 0, TAU); g.fill();
+    });
+  }
+
+  function drawRainbow(g) {
+    if (!rainbow) return;
+    const t = rainbow.t, w = M.world;
+    let a;
+    if (t < 3) a = M.ease.sine(t / 3);
+    else if (t < 11) a = 1;
+    else a = 1 - M.ease.sine((t - 11) / 5);
+    a *= 0.3 * (1 - M.smoothstep(0, 0.4, w.evening));
+    if (a <= 0.003) return;
+    g.lineCap = 'butt';
+    for (let i = 0; i < RB_COLORS.length; i++) {
+      g.strokeStyle = M.rgba(RB_COLORS[i], a);
+      g.lineWidth = 18;
+      g.beginPath();
+      g.ellipse(790, 610, 640 - i * 17, 430 - i * 12, 0, Math.PI, TAU);
+      g.stroke();
+    }
+  }
+
+  function drawCloud(g, c, i) {
+    const p = cloudPos(c);
+    const s = 1 + 0.08 * M.ease.sine(c.sw);
+    const body = M.mix(P.cloud, '#bfcbd3', c.tint * 0.65);
+    const shade = M.mix(body, '#b4c0c9', 0.55);
+    g.save();
+    g.translate(p.x, p.y);
+    g.scale(s, s);
+    // soft shadow-ish lower shading
+    g.fillStyle = M.rgba(shade, 0.8);
+    CLOUD_SHAPE.forEach(([x, y, r]) => { g.beginPath(); g.arc(x, y + 9, r, 0, TAU); g.fill(); });
+    g.beginPath(); g.ellipse(8, 33, 118, 22, 0, 0, TAU); g.fill();
+    g.fillStyle = M.rgba(body, 0.96);
+    CLOUD_SHAPE.forEach(([x, y, r]) => { g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); });
+    g.beginPath(); g.ellipse(8, 27, 114, 20, 0, 0, TAU); g.fill();
+    // soft highlight
+    g.fillStyle = M.rgba(P.cream, 0.35);
+    g.beginPath(); g.arc(-4, -34, 30, 0, TAU); g.fill();
+    g.restore();
+  }
+
+  function drawGround(g) {
+    const v = M.view;
+    const x0 = Math.min(v.x0, 0) - 30, x1 = Math.max(v.x1, C.W) + 30, yb = Math.max(v.y1, C.H) + 30;
+    const gr = g.createLinearGradient(0, C.horizonY - 8, 0, yb);
+    gr.addColorStop(0, P.grassLight);
+    gr.addColorStop(0.35, P.grass);
+    gr.addColorStop(1, P.grassDark);
+    g.fillStyle = gr;
+    g.beginPath();
+    g.moveTo(x0, yb);
+    for (let x = x0; x <= x1; x += 20) g.lineTo(x, groundTop(x));
+    g.lineTo(x1, yb);
+    g.closePath();
+    g.fill();
+
+    // big soft patches
+    patches.forEach(p => {
+      const col = p.light ? P.grassLight : P.grassDark;
+      g.save();
+      g.translate(p.x, p.y);
+      g.scale(p.rx, p.ry);
+      const pg = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+      pg.addColorStop(0, M.rgba(col, p.a));
+      pg.addColorStop(1, M.rgba(col, 0));
+      g.fillStyle = pg;
+      g.fillRect(-1, -1, 2, 2);
+      g.restore();
+    });
+
+    // wildflower dots
+    flowerDots.forEach(f => {
+      g.fillStyle = M.rgba(f.col, 0.85);
+      g.beginPath(); g.arc(f.x, f.y, f.r, 0, TAU); g.fill();
+      g.fillStyle = M.rgba(P.cream, 0.8);
+      g.beginPath(); g.arc(f.x, f.y, f.r * 0.4, 0, TAU); g.fill();
+    });
+
+    // grass tufts
+    const t = M.world.t;
+    g.lineCap = 'round';
+    g.lineWidth = 3;
+    tufts.forEach(f => {
+      const sway = 3.5 * Math.sin(t * TAU / f.per + f.ph);
+      g.strokeStyle = M.rgba(f.col, 0.75);
+      g.beginPath();
+      f.blades.forEach(b => {
+        const bx = f.x + b.dx * f.s, h = b.h * f.s;
+        g.moveTo(bx, f.y);
+        g.quadraticCurveTo(bx + b.lean * 0.3, f.y - h * 0.6, bx + b.lean + sway, f.y - h);
+      });
+      g.stroke();
+    });
+  }
+
+  function drawLeaf(g, x, y, ang, size, col, a) {
+    g.save();
+    g.translate(x, y);
+    g.rotate(ang);
+    g.fillStyle = M.rgba(col, a);
+    g.beginPath();
+    g.moveTo(-size, 0);
+    g.quadraticCurveTo(0, -size * 0.7, size, 0);
+    g.quadraticCurveTo(0, size * 0.7, -size, 0);
+    g.fill();
+    g.restore();
+  }
+
+  function drawTree(g) {
+    const t = M.world.t, tr = L.tree;
+    // shadow
+    g.fillStyle = M.rgba(P.ink, 0.1);
+    g.beginPath(); g.ellipse(tr.x + 20, tr.y + 6, 150, 24, 0, 0, TAU); g.fill();
+
+    const ang = 0.004 * Math.sin(t * TAU / 6) + 0.03 * rustle * Math.sin(t * TAU / 3.4);
+    // trunk
+    g.save();
+    g.translate(tr.x, tr.y);
+    g.rotate(ang * 0.3);
+    g.fillStyle = P.bark;
+    g.beginPath();
+    g.moveTo(-42, 4);
+    g.bezierCurveTo(-24, -40, -30, -120, -22, -210);
+    g.lineTo(30, -210);
+    g.bezierCurveTo(26, -120, 30, -40, 46, 4);
+    g.quadraticCurveTo(2, 14, -42, 4);
+    g.fill();
+    g.fillStyle = M.rgba(P.ink, 0.1);
+    g.beginPath();
+    g.moveTo(14, 4);
+    g.bezierCurveTo(10, -40, 16, -120, 12, -210);
+    g.lineTo(30, -210);
+    g.bezierCurveTo(26, -120, 30, -40, 46, 4);
+    g.quadraticCurveTo(30, 10, 14, 4);
+    g.fill();
+    // branches into canopy
+    g.strokeStyle = P.bark; g.lineWidth = 16; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(0, -180); g.quadraticCurveTo(-30, -220, -70, -250); g.stroke();
+    g.beginPath(); g.moveTo(6, -190); g.quadraticCurveTo(40, -230, 70, -245); g.stroke();
+    g.restore();
+
+    // canopy, rotated around the trunk top
+    g.save();
+    g.translate(tr.x + 10, tr.y - 190);
+    g.rotate(ang);
+    const cx = CANOPY.x - (tr.x + 10), cy = CANOPY.y - (tr.y - 190);
+    const j = 3 * rustle;
+    canopy.forEach(p => {
+      const dx = j * Math.sin(t * 1.85 + p.ph), dy = j * 0.6 * Math.sin(t * 1.85 + p.ph * 1.7);
+      g.fillStyle = M.rgba(p.col, p.a);
+      g.beginPath(); g.arc(cx + p.x + dx, cy + p.y + dy, p.r, 0, TAU); g.fill();
+    });
+    g.restore();
+
+    // falling leaves
+    leaves.forEach(l => {
+      const fall = Math.min(1, l.t / 5);
+      const k = M.ease.sine(fall) * 0.4 + fall * 0.6;
+      const x = l.x0 + l.drift * fall + 26 * Math.sin(l.t * TAU / 3.6 + l.ph) * (1 - 0.7 * fall * fall);
+      const y = l.y0 + (l.yL - l.y0) * k;
+      const a = Math.min(1, l.t / 0.5) * (l.t > 5 ? 1 - (l.t - 5) / 2 : 1);
+      const rot = fall < 1 ? 0.6 * Math.sin(l.t * TAU / 3.6 + l.ph + 1) + l.rot : l.rot;
+      drawLeaf(g, x, y, rot, 11, l.col, a * 0.95);
+    });
+  }
+
+  function drawRain(g) {
+    const col = M.mix(P.waterLight, P.cream, 0.45);
+    drops.forEach(d => {
+      g.fillStyle = M.rgba(col, 0.35 * Math.min(1, d.age / 0.4));
+      g.beginPath(); g.ellipse(d.x, d.y, 2.3, 6, 0, 0, TAU); g.fill();
+    });
+    g.lineWidth = 1.5;
+    splashes.forEach(s => {
+      const k = M.ease.out(s.t / 0.9);
+      g.strokeStyle = M.rgba(col, 0.32 * (1 - s.t / 0.9));
+      g.beginPath(); g.ellipse(s.x, s.y, 4 + 14 * k, 1.5 + 4.5 * k, 0, 0, TAU); g.stroke();
+    });
+  }
+
+  function drawGlow(g) {
+    const w = M.world, n = w.night;
+    if (n < 0.01) return;
+    const v = M.view, t = w.t;
+    const sx0 = Math.min(v.x0, 0), sx1 = Math.max(v.x1, C.W), sy0 = Math.min(v.y0, 0) + 25;
+    const m = L.moon;
+
+    stars.forEach(s => {
+      const x = sx0 + 20 + s.u * (sx1 - sx0 - 40), y = sy0 + s.v * (440 - sy0);
+      const dm = M.dist(x, y, m.x, m.y);
+      const fade = M.smoothstep(90, 220, dm);
+      const a = n * 0.7 * fade * (1 - s.amp + s.amp * Math.sin(t * TAU / s.per + s.ph));
+      if (a < 0.01) return;
+      g.fillStyle = M.rgba(P.cream, a * 0.22);
+      g.beginPath(); g.arc(x, y, s.r * 2.6, 0, TAU); g.fill();
+      g.fillStyle = M.rgba(P.cream, a);
+      g.beginPath(); g.arc(x, y, s.r, 0, TAU); g.fill();
+    });
+
+    // moon
+    const pulse = moonT < 2 ? Math.sin(Math.PI * moonT / 2) : 0;
+    const hr = 190 * (1 + 0.04 * Math.sin(t * TAU / 8) + 0.22 * pulse);
+    const halo = g.createRadialGradient(m.x, m.y, 30, m.x, m.y, hr);
+    halo.addColorStop(0, M.rgba(P.moon, 0.32 * n));
+    halo.addColorStop(0.5, M.rgba(P.moon, 0.1 * n));
+    halo.addColorStop(1, M.rgba(P.moon, 0));
+    g.fillStyle = halo;
+    g.fillRect(m.x - hr, m.y - hr, hr * 2, hr * 2);
+
+    const disc = g.createRadialGradient(m.x - 12, m.y - 12, 6, m.x, m.y, 58);
+    disc.addColorStop(0, M.rgba(M.mix(P.moon, P.cream, 0.5), 0.95 * n));
+    disc.addColorStop(1, M.rgba(P.moon, 0.95 * n));
+    g.fillStyle = disc;
+    g.beginPath(); g.arc(m.x, m.y, 56, 0, TAU); g.fill();
+    g.fillStyle = M.rgba(M.mix(P.moon, P.soilDark, 0.25), 0.22 * n);
+    g.beginPath(); g.arc(m.x + 22, m.y + 24, 11, 0, TAU); g.fill();
+    g.beginPath(); g.arc(m.x - 26, m.y + 14, 7, 0, TAU); g.fill();
+    g.beginPath(); g.arc(m.x + 28, m.y - 22, 6, 0, TAU); g.fill();
+    // sleepy face
+    g.strokeStyle = M.rgba(P.ink, 0.28 * n);
+    g.lineWidth = 2.6; g.lineCap = 'round';
+    g.beginPath(); g.arc(m.x - 18, m.y - 4, 8, 0.15 * Math.PI, 0.85 * Math.PI); g.stroke();
+    g.beginPath(); g.arc(m.x + 18, m.y - 4, 8, 0.15 * Math.PI, 0.85 * Math.PI); g.stroke();
+    g.lineWidth = 2.2;
+    g.beginPath(); g.arc(m.x, m.y + 10, 8, 0.2 * Math.PI, 0.8 * Math.PI); g.stroke();
+    g.fillStyle = M.rgba('#e7b7b9', 0.18 * n);
+    g.beginPath(); g.arc(m.x - 31, m.y + 8, 7, 0, TAU); g.fill();
+    g.beginPath(); g.arc(m.x + 31, m.y + 8, 7, 0, TAU); g.fill();
+  }
+
+  function draw(g, _M, layer) {
+    switch (layer) {
+      case 0: drawSky(g); break;
+      case 5: drawHills(g); break;
+      case 8: drawRainbow(g); break;
+      case 10: clouds.forEach((c, i) => drawCloud(g, c, i)); break;
+      case 15: drawGround(g); break;
+      case 20: drawTree(g); break;
+      case 70: drawRain(g); break;
+      case 92: drawGlow(g); break;
+    }
+  }
+
+  /* ---------- taps ---------- */
+  function tap(x, y) {
+    const w = M.world;
+    const night = w.night > 0.5 || w.asleep;
+
+    if (w.night > 0.4) {
+      const m = L.moon;
+      if (M.dist(x, y, m.x, m.y) < 90) {
+        if (moonT > 2) { moonT = 0; M.sound('moon', { x: m.x }); }
+        return true;
+      }
+    }
+
+    for (let i = 0; i < clouds.length; i++) {
+      const c = clouds[i], p = cloudPos(c);
+      if (M.dist(x, y, p.x, p.y) >= 110) continue;
+      if (rain) return true;                       // absorbed
+      if (night) {
+        if (!c.nxT) c.nxT = (c.nx > 0 ? -1 : 1) * 14;
+        return true;
+      }
+      c.sw = Math.max(c.sw, 0.05);
+      rain = { i, t: 0, dur: 7, x0: p.x - 110, x1: p.x + 110, acc: 0, snd: null };
+      M.sound('cloud', { x: p.x });
+      rain.snd = M.sound('rain', { duration: 7, x: p.x });
+      M.emit('rain', { x0: rain.x0, x1: rain.x1, duration: 7 });
+      return true;
+    }
+
+    if (x < 330 && y < 620) {
+      const canopyHit = M.dist(x, y, CANOPY.x, CANOPY.y) < 190;
+      const trunkHit = Math.abs(x - L.tree.x) < 55 && y > 400;
+      if (canopyHit || trunkHit) {
+        if (night) {
+          rustle = Math.max(rustle, 0.25);
+          M.sound('leaf', { x: 140, vol: 0.3 });
+        } else {
+          rustle = Math.max(rustle, 1);
+          M.sound('leaf', { x: 140 });
+          if (leaves.length < 3) {
+            leaves.push({
+              x0: M.rand(60, 230), y0: M.rand(430, 500), yL: M.rand(655, 715),
+              drift: M.rand(-40, 70), t: 0, ph: M.rand(0, TAU), rot: M.rand(-0.6, 0.6),
+              col: M.mix(P.leaf, '#d6c28a', M.rand(0.1, 0.5)),
+            });
+          }
+        }
+        return true;
+      }
+    }
+    return false;
+  }
+
+  M.register({
+    name: 'landscape',
+    layers: [0, 5, 8, 10, 15, 20, 70, 92],
+    init, update, draw, tap,
+  });
+})();
+
+</script>
+<script>/* js/pond.js */
+/* Тихая полянка — pond: water, fish, lily pads, frog, food jar, ripples. */
+(function () {
+  const M = window.Meadow, C = M.C, P = C.pal;
+  const PI2 = Math.PI * 2;
+  const POND = C.layout.pond, JAR = C.layout.foodJar, PADS = C.layout.lilyPads;
+  const cx = POND.x, cy = POND.y, rx = POND.rx, ry = POND.ry;
+
+  /* ---------- shape ---------- */
+  function edge(th) {
+    return 1 + 0.035 * Math.sin(2 * th + 0.7) + 0.03 * Math.sin(3 * th + 2.1) + 0.018 * Math.sin(5 * th + 0.3);
+  }
+  function contains(x, y, s) {
+    s = s || 1;
+    const dx = (x - cx) / rx, dy = (y - cy) / ry;
+    return Math.hypot(dx, dy) < edge(Math.atan2(dy, dx)) * s;
+  }
+  function pondPath(g, s, ox, oy, rxx, ryy, wob) {
+    g.beginPath();
+    const N = 72;
+    for (let i = 0; i <= N; i++) {
+      const th = (i / N) * PI2;
+      const r = edge(th) * s + (wob ? wob * Math.sin(4 * th + 1.3) : 0);
+      const x = ox + Math.cos(th) * rxx * r, y = oy + Math.sin(th) * ryy * r;
+      if (i === 0) g.moveTo(x, y); else g.lineTo(x, y);
+    }
+    g.closePath();
+  }
+  function clampInside(p, s) {
+    for (let i = 0; i < 14 && !contains(p.x, p.y, s); i++) {
+      p.x += (cx - p.x) * 0.12; p.y += (cy - p.y) * 0.12;
+    }
+    return p;
+  }
+  function wrap(a) { while (a > Math.PI) a -= PI2; while (a < -Math.PI) a += PI2; return a; }
+  function rr(g, x, y, w, h, r) {
+    r = Math.max(0, Math.min(r, w / 2, h / 2));
+    g.beginPath();
+    g.moveTo(x + r, y);
+    g.lineTo(x + w - r, y); g.arc(x + w - r, y + r, r, -Math.PI / 2, 0);
+    g.lineTo(x + w, y + h - r); g.arc(x + w - r, y + h - r, r, 0, Math.PI / 2);
+    g.lineTo(x + r, y + h); g.arc(x + r, y + h - r, r, Math.PI / 2, Math.PI);
+    g.lineTo(x, y + r); g.arc(x + r, y + r, r, Math.PI, Math.PI * 1.5);
+    g.closePath();
+  }
+
+  /* ---------- state ---------- */
+  let T = 0;
+  const fish = [];
+  const ripples = [];
+  const crumbs = [];
+  let feedCd = 0;
+  let jarT = -1, wobT = 9;
+  const pads = PADS.map((p, i) => ({ dip: 0, ph: i * 1.7 }));
+  const FLOWER_PAD = 2;
+  const frog = {
+    pad: 0, x: 0, y: 0, mode: 'idle', t: 0, puff: 0, act: 0,
+    blinkT: 7, blink: -1, peekT: -1, hop: null,
+  };
+  const reeds = [
+    { th: -2.55, ph: 0.4, per: 5.6, hs: [78, 100, 62] },
+    { th: -2.05, ph: 2.1, per: 6.4, hs: [64, 88, 72] },
+    { th: -0.7, ph: 4.0, per: 5.1, hs: [70, 92, 58] },
+  ];
+
+  function padBase(i) {
+    const p = PADS[i], q = pads[i];
+    const bob = Math.sin(T * PI2 / 5.5 + q.ph) * 1.6;
+    return { x: p.x, y: p.y + bob + q.dip * 4, bob };
+  }
+  function frogHome(i) {
+    const b = padBase(i);
+    return i === FLOWER_PAD ? { x: b.x - 12, y: b.y + 4 } : { x: b.x, y: b.y + 3 };
+  }
+
+  /* ---------- ripples ---------- */
+  function addRipples(x, y, n, o) {
+    o = o || {};
+    n = Math.min(n, 6 - ripples.length);
+    for (let i = 0; i < n; i++) {
+      ripples.push({
+        x, y, age: -i * (o.gap || 0.5), dur: o.dur || 2.5,
+        maxR: (o.maxR || 80) * (1 - i * 0.12), a: o.a || 0.34,
+      });
+    }
+  }
+
+  /* ---------- fish ---------- */
+  function restPos(i) {
+    return { x: cx - 70 + i * 70, y: cy + (i === 1 ? 14 : -6) };
+  }
+  function pickTarget(f, i) {
+    if (M.world.night > 0.35) { const r = restPos(i); f.tx = r.x; f.ty = r.y; return; }
+    for (let k = 0; k < 12; k++) {
+      const th = M.rand(0, PI2), r = Math.sqrt(M.rand(0.04, 1)) * 0.72;
+      const x = cx + Math.cos(th) * rx * r * edge(th), y = cy + Math.sin(th) * ry * r * edge(th);
+      if (M.dist(x, y, f.x, f.y) > 90) { f.tx = x; f.ty = y; return; }
+    }
+    f.tx = cx; f.ty = cy;
+  }
+  function makeFish(i) {
+    const f = {
+      i, x: cx - 130 + i * 130, y: cy + (i % 2 ? 24 : -22), h: M.rand(0, PI2), v: 10, av: 0,
+      mode: 'wander', tx: cx, ty: cy, pauseT: 0, wag: M.rand(0, PI2), wig: 0, wigPh: 0,
+      hoverT: 0, mt: 0, crumb: null, seed: i * 7.3 + 1, retargetT: 0,
+    };
+    pickTarget(f, i);
+    return f;
+  }
+  function setWander(f) {
+    if (f.crumb) { f.crumb.claim = null; f.crumb = null; }
+    f.mode = 'wander'; f.pauseT = M.rand(0.6, 1.6); f.retargetT = 0;
+    pickTarget(f, f.i);
+  }
+  function updateFish(f, dt, calm) {
+    f.mt += dt;
+    let d, desired = 0, turn = true;
+    if (f.mode === 'curious') {
+      d = M.dist(f.x, f.y, f.tx, f.ty);
+      desired = Math.min(40, d * 0.9);
+      if (d < 40) { f.hoverT += dt; if (f.hoverT > 2) setWander(f); }
+      if (f.mt > 11) setWander(f);
+    } else if (f.mode === 'eat') {
+      const c = f.crumb;
+      if (!c || c.state !== 'float') { setWander(f); }
+      else {
+        const t = clampInside({ x: c.x, y: c.y }, 0.88);
+        f.tx = t.x; f.ty = t.y;
+        d = M.dist(f.x, f.y, c.x, c.y);
+        desired = Math.min(42, d * 0.9 + 8);
+        if (d < 16) {
+          c.state = 'eaten'; c.eatT = 0; c.claim = null; f.crumb = null;
+          addRipples(c.x, c.y, 1, { maxR: 30, dur: 1.7, a: 0.3 });
+          M.sound('bubble', { x: c.x });
+          f.wig = 1; f.wigPh = 0;
+          f.mode = 'wander'; f.pauseT = 1.4; pickTarget(f, f.i);
+        }
+        if (f.mt > 30) setWander(f);
+      }
+    }
+    if (f.mode === 'wander') {
+      d = M.dist(f.x, f.y, f.tx, f.ty);
+      f.retargetT += dt;
+      if (f.pauseT > 0) { f.pauseT -= dt; desired = 3; turn = false; if (f.pauseT <= 0) pickTarget(f, f.i); }
+      else {
+        desired = Math.min(30, d * 0.7 + 4);
+        if (d < 26) { f.pauseT = M.rand(1, 3); }
+        else if (f.retargetT > 12) { f.retargetT = 0; pickTarget(f, f.i); }
+      }
+      if (M.world.night > 0.35 && d < 18) desired = 1;
+    }
+    desired *= Math.max(calm, 0.05);
+    f.v = M.approach(f.v, desired, 1.6, dt);
+    // smooth steering
+    d = M.dist(f.x, f.y, f.tx, f.ty);
+    if (turn && d > 14) {
+      const want = Math.atan2(f.ty - f.y, f.tx - f.x) + 0.3 * M.noise(T * 0.25, f.seed);
+      const tav = M.clamp(wrap(want - f.h) * 1.3, -0.8, 0.8) * Math.max(calm, 0.3);
+      f.av = M.approach(f.av, tav, 2.2, dt);
+    } else f.av = M.approach(f.av, 0, 3, dt);
+    f.h += f.av * dt;
+    f.x += Math.cos(f.h) * f.v * dt; f.y += Math.sin(f.h) * f.v * dt;
+    // keep inside
+    if (!contains(f.x, f.y, 0.86)) {
+      f.x += (cx - f.x) * 0.7 * dt; f.y += (cy - f.y) * 0.7 * dt;
+      if (f.mode === 'wander' && !contains(f.tx, f.ty, 0.8)) pickTarget(f, f.i);
+    }
+    // soft separation
+    for (const o of fish) {
+      if (o === f) continue;
+      const dd = M.dist(f.x, f.y, o.x, o.y);
+      if (dd < 56 && dd > 0.1) { f.x += (f.x - o.x) / dd * 10 * dt; f.y += (f.y - o.y) / dd * 10 * dt; }
+    }
+    const sp = M.clamp(f.v / 40);
+    f.wag += dt * (PI2 / 2.6) * (0.4 + 0.6 * sp);
+    if (f.wig > 0) { f.wig = Math.max(0, f.wig - dt / 1.8); f.wigPh += dt * PI2 / 1.6; }
+  }
+  function drawFish(g, f, i) {
+    const col = P.fish[i % P.fish.length];
+    const fin = M.mix(col, P.cream, 0.25);
+    const w = Math.sin(f.wag) * 6;
+    const wigEnv = f.wig > 0 ? Math.sin(Math.PI * (1 - f.wig)) : 0;
+    g.save();
+    g.translate(f.x, f.y);
+    g.rotate(f.h + Math.sin(f.wigPh) * 0.16 * wigEnv);
+    // tail
+    g.fillStyle = fin;
+    g.beginPath();
+    g.moveTo(-16, 0);
+    g.bezierCurveTo(-28, -4, -38, -13 + w, -46, -12 + w);
+    g.quadraticCurveTo(-40, w * 0.3, -46, 12 + w);
+    g.bezierCurveTo(-38, 14 + w, -28, 4, -16, 0);
+    g.fill();
+    // dorsal fin
+    g.beginPath(); g.ellipse(-2, -12, 9, 4.5, 0, 0, PI2); g.fill();
+    // body
+    g.fillStyle = col;
+    g.beginPath(); g.ellipse(0, 0, 26, 14, 0, 0, PI2); g.fill();
+    g.fillStyle = M.rgba(M.mix(col, P.cream, 0.5), 0.7);
+    g.beginPath(); g.ellipse(3, 5, 18, 6, 0, 0, PI2); g.fill();
+    // cheek + eye
+    g.fillStyle = M.rgba(P.flowers[0], 0.45);
+    g.beginPath(); g.ellipse(14, 3, 4, 2.6, 0, 0, PI2); g.fill();
+    g.fillStyle = M.rgba(P.ink, 0.8);
+    g.beginPath(); g.arc(16, -3, 2.6, 0, PI2); g.fill();
+    g.restore();
+  }
+
+  /* ---------- crumbs ---------- */
+  function landingPoint() {
+    for (let k = 0; k < 30; k++) {
+      const x = M.rand(1240, 1390), y = M.rand(815, 905);
+      if (contains(x, y, 0.82)) return { x, y };
+    }
+    for (let s = 1; s > 0.2; s -= 0.05) {
+      const x = cx + (JAR.x - cx) * s * 0.6, y = cy + (JAR.y - cy) * s * 0.6;
+      if (contains(x, y, 0.82)) return { x, y };
+    }
+    return { x: cx + 100, y: cy + 40 };
+  }
+  function jarAngle() {
+    if (jarT < 0) return 0;
+    return -0.55 * M.smoothstep(0, 0.8, jarT) * (1 - M.smoothstep(1.4, 2.4, jarT));
+  }
+  function mouthPos() {
+    const a = jarAngle(), lx = 0, ly = -66;
+    return { x: JAR.x + lx * Math.cos(a) - ly * Math.sin(a), y: JAR.y + lx * Math.sin(a) + ly * Math.cos(a) };
+  }
+  function pourFood() {
+    jarT = 0;
+    for (let i = 0; i < 5; i++) {
+      const l = landingPoint();
+      crumbs.push({ state: 'wait', delay: 0.3 + i * 0.2, x: JAR.x, y: JAR.y - 60, sx: 0, sy: 0, ex: l.x, ey: l.y,
+        age: 0, dur: 1.5 + M.rand(0, 0.3), floatT: 0, eatT: 0, fade: 0, claim: null, seed: i * 3.7 + 5, arc: M.rand(55, 80) });
+    }
+    M.sound('sprinkle', { x: JAR.x });
+  }
+  function updateCrumbs(dt) {
+    const night = M.world.night;
+    for (let i = crumbs.length - 1; i >= 0; i--) {
+      const c = crumbs[i];
+      if (c.state === 'wait') {
+        c.delay -= dt;
+        if (c.delay <= 0) { const m = mouthPos(); c.sx = m.x; c.sy = m.y; c.x = m.x; c.y = m.y; c.state = 'fly'; c.age = 0; }
+      } else if (c.state === 'fly') {
+        c.age += dt;
+        const k = Math.min(1, c.age / c.dur);
+        c.x = M.lerp(c.sx, c.ex, M.ease.out(k));
+        c.y = M.lerp(c.sy, c.ey, k) - c.arc * Math.sin(Math.PI * k);
+        if (k >= 1) {
+          c.state = 'float'; c.bx = c.ex; c.by = c.ey; c.floatT = 0;
+          addRipples(c.ex, c.ey, 1, { maxR: 22, dur: 1.5, a: 0.26 });
+        }
+      } else if (c.state === 'float') {
+        c.floatT += dt;
+        c.fade = Math.min(1, c.fade + dt / 0.8);
+        c.x = c.bx + M.noise(T * 0.15, c.seed) * 6; c.y = c.by + M.noise(T * 0.12, c.seed + 3) * 3;
+        if ((c.floatT > 45 || night > 0.6) && !c.claim) { c.state = 'fading'; c.eatT = 0; }
+      } else if (c.state === 'fading' || c.state === 'eaten') {
+        c.eatT += dt;
+        if (c.eatT >= (c.state === 'eaten' ? 0.7 : 1.5)) crumbs.splice(i, 1);
+      }
+    }
+  }
+  function drawCrumbs(g) {
+    const col = M.mix(P.soil, P.cream, 0.55);
+    for (const c of crumbs) {
+      if (c.state === 'wait') continue;
+      let a = 1, s = 1;
+      if (c.state === 'float') a = c.fade;
+      else if (c.state === 'eaten') { a = 1 - c.eatT / 0.7; s = 1 - 0.5 * c.eatT / 0.7; }
+      else if (c.state === 'fading') a = 1 - c.eatT / 1.5;
+      g.fillStyle = M.rgba(col, 0.9 * a);
+      g.beginPath(); g.ellipse(c.x, c.y, 5 * s, 4 * s, 0, 0, PI2); g.fill();
+      g.fillStyle = M.rgba(P.cream, 0.35 * a);
+      g.beginPath(); g.ellipse(c.x - 1, c.y - 1, 2 * s, 1.4 * s, 0, 0, PI2); g.fill();
+    }
+  }
+
+  /* ---------- frog ---------- */
+  function startHop() {
+    const others = [0, 1, 2].filter(i => i !== frog.pad);
+    const to = M.pick(others);
+    const tgt = frogHome(to);
+    frog.hop = { t: 0, dur: 0.9, fx: frog.x, fy: frog.y, to, tx: tgt.x, ty: tgt.y };
+    frog.mode = 'hop';
+    M.sound('hop', { x: frog.x });
+  }
+  function updateFrog(dt) {
+    const night = M.world.night;
+    if (frog.mode === 'idle') { const h = frogHome(frog.pad); frog.x = h.x; frog.y = h.y; }
+    else if (frog.mode === 'puff') {
+      frog.t += dt;
+      const h = frogHome(frog.pad); frog.x = h.x; frog.y = h.y;
+      if (frog.t >= 0.6) startHop();
+    }
+    if (frog.mode === 'hop') {
+      const hp = frog.hop;
+      hp.t += dt;
+      const k = Math.min(1, hp.t / hp.dur), e = M.ease.inOut(k);
+      hp.tx = frogHome(hp.to).x; hp.ty = frogHome(hp.to).y;
+      frog.x = M.lerp(hp.fx, hp.tx, e);
+      frog.y = M.lerp(hp.fy, hp.ty, e) - 55 * Math.sin(Math.PI * k);
+      if (k >= 1) {
+        frog.pad = hp.to; frog.mode = 'idle'; frog.hop = null;
+        pads[frog.pad].dip = 1;
+        const b = padBase(frog.pad);
+        addRipples(b.x, b.y + 6, 1, { maxR: 50, dur: 2, a: 0.28 });
+      }
+    }
+    frog.puff = M.approach(frog.puff, frog.mode === 'puff' ? 1 : 0, frog.mode === 'puff' ? 4 : 2, dt);
+    const active = frog.mode !== 'idle' ? 1 : 0;
+    frog.act = M.approach(frog.act, active, 2, dt);
+    // blink
+    if (frog.blink >= 0) { frog.blink += dt; if (frog.blink > 0.55) { frog.blink = -1; frog.blinkT = M.rand(6, 10); } }
+    else { frog.blinkT -= dt; if (frog.blinkT <= 0 && night < 0.3) frog.blink = 0; }
+    if (frog.peekT >= 0) { frog.peekT += dt; if (frog.peekT > 2) frog.peekT = -1; }
+  }
+  function drawFrog(g) {
+    const night = M.world.night;
+    const closeAmt = M.smoothstep(0.3, 0.8, night) * (1 - frog.act);
+    const blinkV = frog.blink >= 0 ? Math.sin(Math.PI * frog.blink / 0.55) : 0;
+    const peek = frog.peekT >= 0 ? Math.sin(Math.PI * Math.min(1, frog.peekT / 2)) : 0;
+    const body = P.frog, dark = M.mix(P.frog, P.lilyDark, 0.35), belly = M.mix(P.frog, P.cream, 0.55);
+    const hopping = frog.mode === 'hop';
+    // shadow
+    let gx = frog.x, gy = frog.y, lift = 0;
+    if (hopping) {
+      const hp = frog.hop, e = M.ease.inOut(Math.min(1, hp.t / hp.dur));
+      gx = M.lerp(hp.fx, hp.tx, e); gy = M.lerp(hp.fy, hp.ty, e); lift = gy - frog.y;
+    }
+    g.fillStyle = M.rgba(P.ink, 0.12 * (1 - lift / 120));
+    g.beginPath(); g.ellipse(gx, gy + 2, 28 * (1 - lift / 300), 7, 0, 0, PI2); g.fill();
+    g.save();
+    g.translate(frog.x, frog.y);
+    const sk = hopping ? Math.sin(Math.PI * Math.min(1, frog.hop.t / frog.hop.dur)) : 0;
+    const breath = 1 + 0.03 * Math.sin(T * PI2 / 4.5) * M.smoothstep(0.3, 0.8, night) * (1 - frog.act);
+    g.scale(1 - 0.05 * sk, (1 + 0.08 * sk) * breath);
+    // legs
+    g.fillStyle = dark;
+    g.beginPath(); g.ellipse(-23, -6, 13, 8, -0.3, 0, PI2); g.fill();
+    g.beginPath(); g.ellipse(23, -6, 13, 8, 0.3, 0, PI2); g.fill();
+    // body
+    g.fillStyle = body;
+    g.beginPath(); g.ellipse(0, -15, 28, 20, 0, 0, PI2); g.fill();
+    g.fillStyle = belly;
+    g.beginPath(); g.ellipse(0, -9, 18, 11, 0, 0, PI2); g.fill();
+    // throat puff
+    if (frog.puff > 0.01) {
+      const p = frog.puff;
+      g.fillStyle = M.rgba(M.mix(P.frog, P.cream, 0.7), 0.95);
+      g.beginPath(); g.ellipse(0, -8, 8 + 9 * p, 5 + 7 * p, 0, 0, PI2); g.fill();
+    }
+    // feet
+    g.fillStyle = dark;
+    g.beginPath(); g.ellipse(-13, -1, 8, 3.5, 0, 0, PI2); g.fill();
+    g.beginPath(); g.ellipse(13, -1, 8, 3.5, 0, 0, PI2); g.fill();
+    // eye bumps
+    g.fillStyle = body;
+    g.beginPath(); g.arc(-12, -30, 10, 0, PI2); g.fill();
+    g.beginPath(); g.arc(12, -30, 10, 0, PI2); g.fill();
+    for (let s = -1; s <= 1; s += 2) {
+      const ex = s * 12, ey = -31;
+      let open = 1 - closeAmt;
+      if (s === -1 && peek > 0) open = Math.max(open, peek);
+      open *= 1 - 0.95 * blinkV;
+      open = M.clamp(open);
+      g.fillStyle = P.cream;
+      g.beginPath(); g.ellipse(ex, ey, 7, Math.max(0.01, 7 * open), 0, 0, PI2); g.fill();
+      if (open > 0.1) {
+        g.fillStyle = P.ink;
+        g.beginPath(); g.ellipse(ex + 0.5, ey + 0.5, 3.4, 3.4 * open, 0, 0, PI2); g.fill();
+      }
+      if (open < 0.9) {
+        g.strokeStyle = M.rgba(P.ink, 0.55 * (1 - open)); g.lineWidth = 1.8;
+        g.beginPath(); g.arc(ex, ey - 2, 5.5, 0.15 * Math.PI, 0.85 * Math.PI); g.stroke();
+      }
+    }
+    // cheeks + smile
+    g.fillStyle = M.rgba(P.flowers[0], 0.4);
+    g.beginPath(); g.ellipse(-18, -19, 4.5, 2.8, 0, 0, PI2); g.fill();
+    g.beginPath(); g.ellipse(18, -19, 4.5, 2.8, 0, 0, PI2); g.fill();
+    g.strokeStyle = M.rgba(P.ink, 0.45); g.lineWidth = 1.8;
+    g.beginPath(); g.arc(0, -23, 8, 0.2 * Math.PI, 0.8 * Math.PI); g.stroke();
+    g.restore();
+  }
+
+  /* ---------- lily pads ---------- */
+  const NOTCH = [0.6, 2.4, -0.8];
+  function drawPad(g, i) {
+    const p = PADS[i], q = pads[i], b = padBase(i);
+    const s = 1 - 0.05 * q.dip;
+    g.save();
+    g.translate(b.x, b.y);
+    g.scale(s, s * 0.78);
+    // shadow on water
+    g.fillStyle = M.rgba(P.waterDeep, 0.35);
+    g.beginPath(); g.ellipse(3, 5, p.r * 1.04, p.r * 1.0, 0, 0, PI2); g.fill();
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.arc(0, 0, p.r, NOTCH[i] + 0.2, NOTCH[i] + PI2 - 0.2);
+    g.closePath();
+    g.fillStyle = P.lily; g.fill();
+    g.fillStyle = M.rgba(M.mix(P.lily, P.cream, 0.3), 0.5);
+    g.beginPath(); g.ellipse(-p.r * 0.2, -p.r * 0.2, p.r * 0.55, p.r * 0.4, 0, 0, PI2); g.fill();
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.arc(0, 0, p.r, NOTCH[i] + 0.2, NOTCH[i] + PI2 - 0.2);
+    g.closePath();
+    g.strokeStyle = M.rgba(P.lilyDark, 0.6); g.lineWidth = 2; g.stroke();
+    g.restore();
+  }
+  function drawFlower(g) {
+    const b = padBase(FLOWER_PAD);
+    const open = 1 - 0.5 * M.world.night;
+    g.save();
+    g.translate(b.x + 20, b.y - 8);
+    g.scale(1, 0.8);
+    const pc = M.mix(P.flowers[0], P.cream, 0.5);
+    g.fillStyle = pc;
+    for (let k = 0; k < 6; k++) {
+      const a = k * Math.PI / 3 + 0.3;
+      g.beginPath();
+      g.ellipse(Math.cos(a) * 8 * open, Math.sin(a) * 8 * open, 11 * open, 5.2, a, 0, PI2);
+      g.fill();
+    }
+    g.fillStyle = P.flowers[1];
+    g.beginPath(); g.arc(0, 0, 4.5, 0, PI2); g.fill();
+    g.restore();
+  }
+
+  /* ---------- jar ---------- */
+  function drawJar(g) {
+    const env = jarT >= 0 ? M.smoothstep(0, 0.8, jarT) * (1 - M.smoothstep(1.4, 2.4, jarT)) : 0;
+    let wob = 0;
+    if (wobT < 1.4) wob = Math.sin(wobT * PI2 / 1.4) * 0.05 * (1 - wobT / 1.4);
+    g.fillStyle = M.rgba(P.ink, 0.13);
+    g.beginPath(); g.ellipse(JAR.x + 2, JAR.y + 2, 32, 8, 0, 0, PI2); g.fill();
+    g.save();
+    g.translate(JAR.x, JAR.y);
+    g.rotate(jarAngle() + wob);
+    const glass = M.mix(P.waterLight, P.cream, 0.5);
+    rr(g, -23, -58, 46, 58, 12);
+    g.fillStyle = M.rgba(glass, 0.55); g.fill();
+    // food inside
+    g.save();
+    rr(g, -23, -58, 46, 58, 12); g.clip();
+    g.fillStyle = M.rgba(M.mix(P.flowers[1], P.soil, 0.3), 0.85);
+    g.fillRect(-24, -30, 48, 32);
+    g.restore();
+    // tiny fish label
+    g.fillStyle = M.rgba(P.fish[0], 0.9);
+    g.beginPath(); g.ellipse(-2, -34, 9, 5.5, 0, 0, PI2); g.fill();
+    g.beginPath(); g.moveTo(6, -34); g.lineTo(13, -39); g.lineTo(13, -29); g.closePath(); g.fill();
+    g.fillStyle = M.rgba(P.ink, 0.7);
+    g.beginPath(); g.arc(-7, -35, 1.2, 0, PI2); g.fill();
+    // glass shine + outline
+    g.fillStyle = M.rgba(P.cream, 0.35);
+    g.beginPath(); g.ellipse(-15, -42, 3, 12, 0, 0, PI2); g.fill();
+    rr(g, -23, -58, 46, 58, 12);
+    g.strokeStyle = M.rgba(P.ink, 0.15); g.lineWidth = 2; g.stroke();
+    // lid (lifts a little while pouring)
+    g.save();
+    g.translate(10 * env, -10 * env);
+    rr(g, -21, -70, 42, 13, 5);
+    g.fillStyle = M.mix(P.soilDark, P.cream, 0.15); g.fill();
+    g.strokeStyle = M.rgba(P.ink, 0.15); g.lineWidth = 1.5; g.stroke();
+    g.restore();
+    g.restore();
+  }
+
+  /* ---------- reeds ---------- */
+  function drawReeds(g) {
+    for (const r of reeds) {
+      const e = edge(r.th) * 1.07;
+      const px = cx + Math.cos(r.th) * rx * e, py = cy + Math.sin(r.th) * ry * e + 4;
+      const sway = Math.sin(T * PI2 / r.per + r.ph);
+      for (let k = 0; k < 3; k++) {
+        const h = r.hs[k], lean = (k - 1) * 14, dx = (k - 1) * 11;
+        const sw = sway * (4 + k) * (0.8 + 0.2 * k);
+        const tx = px + dx + lean + sw, ty = py - h;
+        g.strokeStyle = k === 1 ? P.leafDark : P.leaf; g.lineWidth = 3.2; g.lineCap = 'round';
+        g.beginPath(); g.moveTo(px + dx, py);
+        g.quadraticCurveTo(px + dx + lean * 0.3 + sw * 0.4, py - h * 0.5, tx, ty);
+        g.stroke();
+        if (k !== 1) {
+          g.fillStyle = M.rgba(P.bark, 0.9);
+          g.beginPath(); g.ellipse(tx, ty - 7, 4.6, 12, (lean + sw) * 0.01, 0, PI2); g.fill();
+        }
+      }
+      // one soft leaf blade
+      g.strokeStyle = M.rgba(P.leaf, 0.9); g.lineWidth = 2.6;
+      g.beginPath(); g.moveTo(px + 6, py);
+      g.quadraticCurveTo(px + 22 + sway * 2, py - 36, px + 34 + sway * 5, py - 58);
+      g.stroke();
+    }
+  }
+
+  /* ---------- module ---------- */
+  function drawPondLayer(g) {
+    const night = M.world.night;
+    // bank
+    pondPath(g, 1.2, cx, cy + 6, rx, ry, 0.03);
+    g.fillStyle = M.rgba(M.mix(P.grassDark, P.soil, 0.25), 0.55); g.fill();
+    pondPath(g, 1.1, cx, cy + 5, rx, ry, 0.02);
+    g.fillStyle = M.rgba(M.mix(P.grass, P.soil, 0.55), 0.9); g.fill();
+    pondPath(g, 1.04, cx, cy + 2, rx, ry);
+    g.fillStyle = M.rgba(M.mix(P.soil, P.grassLight, 0.35), 0.8); g.fill();
+    // water
+    g.save();
+    g.translate(cx, cy);
+    g.scale(1, ry / rx);
+    pondPath(g, 1, 0, 0, rx, rx);
+    const gr = g.createRadialGradient(-20, -10, 0, 0, 0, rx * 1.05);
+    gr.addColorStop(0, P.waterLight); gr.addColorStop(0.55, P.water); gr.addColorStop(1, P.waterDeep);
+    g.fillStyle = gr; g.fill();
+    g.restore();
+    // clipped content
+    g.save();
+    pondPath(g, 1, cx, cy, rx, ry);
+    g.clip();
+    const hl = 0.1 + 0.04 * Math.sin(T * PI2 / 6);
+    g.fillStyle = M.rgba(P.cream, hl);
+    g.beginPath(); g.ellipse(cx - rx * 0.36, cy - ry * 0.4, rx * 0.26, ry * 0.1, -0.1, 0, PI2); g.fill();
+    g.fillStyle = M.rgba(P.cream, hl * 0.7);
+    g.beginPath(); g.ellipse(cx + rx * 0.3, cy + ry * 0.35, rx * 0.12, ry * 0.06, 0.1, 0, PI2); g.fill();
+    g.globalAlpha = 0.75;
+    fish.forEach((f, i) => drawFish(g, f, i));
+    g.globalAlpha = 1;
+    g.restore();
+    drawReeds(g);
+  }
+  function drawTopLayer(g) {
+    // ripples
+    g.save();
+    pondPath(g, 1, cx, cy, rx, ry);
+    g.clip();
+    g.lineWidth = 2.2;
+    for (const r of ripples) {
+      if (r.age < 0) continue;
+      const k = r.age / r.dur;
+      if (k >= 1) continue;
+      const R = r.maxR * M.ease.out(k);
+      g.strokeStyle = M.rgba(P.cream, r.a * (1 - k) * M.smoothstep(0, 0.12, k));
+      g.beginPath(); g.ellipse(r.x, r.y, Math.max(0.1, R), Math.max(0.1, R * 0.42), 0, 0, PI2); g.stroke();
+    }
+    g.restore();
+    drawCrumbs(g);
+    for (let i = 0; i < PADS.length; i++) drawPad(g, i);
+    drawFlower(g);
+    drawFrog(g);
+    drawJar(g);
+  }
+
+  function tapWater(x, y) {
+    if (M.world.asleep) {
+      addRipples(x, y, 1, { maxR: 50, dur: 2.5, a: 0.24 });
+      M.sound('ripple', { x, vol: 0.4 });
+      return;
+    }
+    addRipples(x, y, M.randInt(2, 3), { maxR: 85, dur: 2.5, gap: 0.45, a: 0.34 });
+    M.sound('ripple', { x });
+    if (M.world.night > 0.5) return;
+    const cand = fish.filter(f => f.mode !== 'eat').sort((a, b) => M.dist(a.x, a.y, x, y) - M.dist(b.x, b.y, x, y));
+    const n = M.randInt(1, 2);
+    for (let i = 0; i < Math.min(n, cand.length); i++) {
+      const f = cand[i];
+      if (f.crumb) { f.crumb.claim = null; f.crumb = null; }
+      const t = clampInside({ x: x + (i ? 24 : -4), y: y + (i ? 8 : 0) }, 0.86);
+      f.mode = 'curious'; f.tx = t.x; f.ty = t.y; f.hoverT = 0; f.mt = 0;
+    }
+  }
+
+  M.register({
+    name: 'pond',
+    layers: [30, 34],
+    init() {
+      for (let i = 0; i < 3; i++) fish.push(makeFish(i));
+      const h = frogHome(0); frog.x = h.x; frog.y = h.y;
+      M.pond = { contains: (x, y) => contains(x, y, 1) };
+      M.on('newday', () => {
+        frog.peekT = -1; frog.blink = -1;
+        fish.forEach(f => setWander(f));
+      });
+    },
+    update(dt) {
+      T += dt;
+      const w = M.world;
+      const calm = M.clamp(1 - 0.45 * w.evening - 0.5 * w.night, 0.05, 1);
+      for (let i = ripples.length - 1; i >= 0; i--) {
+        const r = ripples[i]; r.age += dt;
+        if (r.age > r.dur) ripples.splice(i, 1);
+      }
+      for (const q of pads) q.dip = M.approach(q.dip, 0, 2.2, dt);
+      if (jarT >= 0) { jarT += dt; if (jarT > 2.4) jarT = -1; }
+      if (wobT < 1.4) wobT += dt;
+      updateCrumbs(dt);
+      // feeding: send fish one by one
+      feedCd -= dt;
+      if (feedCd <= 0 && w.night < 0.5 && !w.asleep) {
+        const c = crumbs.find(k => k.state === 'float' && !k.claim && k.fade > 0.5);
+        if (c) {
+          let best = null, bd = 1e9;
+          for (const f of fish) {
+            if (f.mode !== 'wander') continue;
+            const d = M.dist(f.x, f.y, c.x, c.y);
+            if (d < bd) { bd = d; best = f; }
+          }
+          if (best) { best.mode = 'eat'; best.crumb = c; best.mt = 0; c.claim = best; feedCd = 2.5; }
+        }
+      }
+      fish.forEach(f => updateFish(f, dt, calm));
+      updateFrog(dt);
+    },
+    draw(g, M, layer) {
+      if (layer === 30) drawPondLayer(g); else drawTopLayer(g);
+    },
+    tap(x, y) {
+      // frog first
+      if (M.dist(x, y, frog.x, frog.y - 18) < 55) {
+        if (M.world.asleep) { if (frog.peekT < 0) frog.peekT = 0; return true; }
+        if (frog.mode === 'idle') {
+          frog.mode = 'puff'; frog.t = 0;
+          M.sound('frog', { x: frog.x });
+        }
+        return true;
+      }
+      // food jar (generous)
+      if (Math.abs(x - JAR.x) < 48 && y > JAR.y - 85 && y < JAR.y + 40) {
+        if (M.world.asleep || crumbs.length > 0 || jarT >= 0) { if (wobT >= 1.4) wobT = 0; return true; }
+        pourFood();
+        return true;
+      }
+      if (contains(x, y, 1)) { tapWater(x, y); return true; }
+      return false;
+    },
+  });
+})();
+
+</script>
+<script>/* js/flora.js */
+/* Тихая полянка — flora: 7 extra flower species + dandelion seed. Owned by agent F.
+   Contract: docs/SPEC-v2.md "Contract: flora.js → garden.js". Soft flat fills, faint outlines, muted colours. */
+(function () {
+  const M = window.Meadow, C = M.C, P = C.pal;
+  const TAU = Math.PI * 2;
+  const ss = M.smoothstep, cl = M.clamp;
+  const OUT = M.rgba(P.ink, 0.1);            // very soft outline (alpha <= 0.15)
+  const BUTTER = '#efd8a1';
+  const pos = v => Math.max(0.01, v);
+
+  function disc(g, x, y, r, col) {
+    g.fillStyle = col; g.beginPath(); g.arc(x, y, pos(r), 0, TAU); g.fill();
+  }
+  function oval(g, x, y, rx, ry, rot, col, stroke) {
+    g.fillStyle = col; g.beginPath(); g.ellipse(x, y, pos(rx), pos(ry), rot, 0, TAU); g.fill();
+    if (stroke) { g.strokeStyle = stroke; g.lineWidth = 1; g.stroke(); }
+  }
+  // petal pointing along +x from origin, soft pointed tip, slightly curved
+  function pointed(g, len, wid, col, stroke) {
+    len = pos(len); wid = pos(wid);
+    g.fillStyle = col; g.beginPath(); g.moveTo(0, 0);
+    g.bezierCurveTo(len * 0.25, -wid * 0.95, len * 0.7, -wid * 0.75, len, wid * 0.05);
+    g.bezierCurveTo(len * 0.72, wid * 0.7, len * 0.28, wid * 0.95, 0, 0);
+    g.closePath(); g.fill();
+    if (stroke) { g.strokeStyle = stroke; g.lineWidth = 1; g.stroke(); }
+  }
+  function rounded(g, n, off, r0, len, wid, colFn, stroke) {
+    for (let k = 0; k < n; k++) {
+      g.save(); g.rotate(off + k / n * TAU);
+      oval(g, r0 + len / 2, 0, len / 2, wid / 2, 0, typeof colFn === 'function' ? colFn(k) : colFn, stroke);
+      g.restore();
+    }
+  }
+
+  const species = {
+    /* ---------- dandelion ---------- */
+    dandelion: {
+      h: 110, R: 28, colors: ['#efd8a1'], up: 0.1, cy: 0, lean: 5, curve: 0,
+      leaf: { len: 62, wid: 12, base: true }, stem: 4, note: 6,
+      head(g, R, o, col, t, p) {
+        p = p || {};
+        const puff = cl(+p.puff || 0), blown = cl(+p.blown || 0);
+        const ya = 1 - ss(0.05, 0.95, puff);
+        if (ya > 0.01) {
+          g.save(); g.globalAlpha *= ya;
+          const len = R * 0.4 * o, wid = R * 0.2 * (0.7 + 0.3 * o);
+          rounded(g, 13, Math.PI / 13, R * 0.2, len, wid, M.mix(col, '#c9a35e', 0.25), null);
+          rounded(g, 12, 0, R * 0.16, len * 1.05, wid, col, OUT);
+          disc(g, 0, 0, R * 0.3 * (0.6 + 0.4 * o), M.mix(col, '#c9a35e', 0.4));
+          disc(g, -R * 0.05, -R * 0.06, R * 0.12, M.rgba(P.cream, 0.25));
+          g.restore();
+        }
+        const wa = ss(0.05, 0.95, puff);
+        if (wa > 0.01) {
+          g.save(); g.globalAlpha *= wa;
+          const n = 15, rr = R * 0.95;
+          // soft translucent sphere (fades as it is blown)
+          const sa = 0.5 - 0.3 * blown;
+          const gr = g.createRadialGradient(0, 0, 0, 0, 0, rr);
+          gr.addColorStop(0, M.rgba(P.cream, sa + 0.1));
+          gr.addColorStop(1, M.rgba(P.cream, sa * 0.35));
+          g.fillStyle = gr; g.beginPath(); g.arc(0, 0, rr * (1 - 0.1 * blown), 0, TAU); g.fill();
+          // filaments, ranked by x so one side is blown first
+          const ang = [], rank = [];
+          for (let k = 0; k < n; k++) ang.push(k / n * TAU + 0.2);
+          const order = ang.map((a, k) => k).sort((a, b) => Math.cos(ang[b]) - Math.cos(ang[a]));
+          order.forEach((k, r) => { rank[k] = r; });
+          g.lineCap = 'round';
+          for (let k = 0; k < n; k++) {
+            const fa = cl(rank[k] - blown * n + 1);
+            if (fa < 0.02) continue;
+            const a = ang[k], c = Math.cos(a), s = Math.sin(a);
+            const L = rr * (0.86 + 0.1 * Math.sin(k * 2.3));
+            g.strokeStyle = M.rgba(M.mix(P.cream, P.ink, 0.12), 0.35 * fa);
+            g.lineWidth = 1; g.beginPath(); g.moveTo(c * R * 0.12, s * R * 0.12); g.lineTo(c * L, s * L); g.stroke();
+            disc(g, c * L, s * L, R * 0.11, M.rgba(P.cream, 0.55 * fa));
+            disc(g, c * (L + R * 0.05), s * (L + R * 0.05), R * 0.06, M.rgba(P.cream, 0.4 * fa));
+          }
+          disc(g, 0, 0, R * 0.17 + R * 0.07 * blown, M.mix(P.cream, '#c9a35e', 0.35));
+          g.restore();
+        }
+      },
+    },
+
+    /* ---------- lupine ---------- */
+    lupine: {
+      h: 200, R: 30, colors: ['#ccb6da', '#e7b7b9', '#b9c3e6'], up: 0.1, cy: -1.15, lean: 8, curve: 6,
+      leaf: { len: 54, wid: 14, pos: [0.2, 0.4] }, stem: 5, note: 7,
+      head(g, R, o, col) {
+        const n = 10, step = R * 0.27;
+        g.strokeStyle = M.mix(P.leaf, P.leafDark, 0.4); g.lineWidth = 3; g.lineCap = 'round';
+        g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -step * (n - 1) * cl(o * 1.3)); g.stroke();
+        for (let i = 0; i < n; i++) {
+          const oi = ss(0, 1, o * 1.5 - i / n * 0.5);
+          const s = R * (0.36 - 0.2 * i / (n - 1)) * (0.4 + 0.6 * oi);
+          if (oi < 0.02) continue;
+          const y = -i * step, side = (i % 2 ? 1 : -1) * s * 0.18;
+          const c = i % 3 === 1 ? M.mix(col, P.cream, 0.28) : col;
+          g.save(); g.translate(side, y);
+          oval(g, -s * 0.55, 0, s * 0.62, s * 0.5, -0.4, M.mix(c, P.cream, 0.1), OUT);
+          oval(g, s * 0.55, 0, s * 0.62, s * 0.5, 0.4, M.mix(c, P.ink, 0.05), OUT);
+          oval(g, 0, -s * 0.12, s * 0.5, s * 0.46, 0, c, null);
+          disc(g, 0, -s * 0.1, s * 0.16, M.rgba(P.cream, 0.5));
+          g.restore();
+        }
+        // little unopened buds at the tip
+        const tip = -(n - 1) * step - R * 0.2;
+        disc(g, 0, tip, R * 0.1 * (1 - 0.4 * o), M.mix(col, P.leaf, 0.4));
+        disc(g, 0, tip - R * 0.17, R * 0.06, M.mix(col, P.leaf, 0.5));
+      },
+    },
+
+    /* ---------- pansy ---------- */
+    pansy: {
+      h: 100, R: 30, colors: ['#ccb6da', '#efd8a1', '#b9c3e6'], up: 0.3, cy: 0, lean: 5, curve: 0,
+      leaf: { len: 38, wid: 16, pos: [0.35, 0.6] }, stem: 4, note: 8,
+      head(g, R, o, col, t, p) {
+        p = p || {};
+        const happy = cl(+p.happy || 0), sleepy = cl(+p.sleepy || 0);
+        const dark = M.mix(col, P.ink, 0.22), light = M.mix(col, P.cream, 0.25);
+        const r = R * (0.45 + 0.55 * o);
+        // two upper petals (back), two side petals, one lower
+        oval(g, -r * 0.5, -r * 0.5, r * 0.55, r * 0.6, -0.5, light, OUT);
+        oval(g, r * 0.5, -r * 0.5, r * 0.55, r * 0.6, 0.5, light, OUT);
+        oval(g, -r * 0.62, r * 0.18, r * 0.52, r * 0.5, 0.3, col, OUT);
+        oval(g, r * 0.62, r * 0.18, r * 0.52, r * 0.5, -0.3, col, OUT);
+        oval(g, 0, r * 0.52, r * 0.62, r * 0.5, 0, M.mix(col, P.cream, 0.08), OUT);
+        // soft face blotch
+        oval(g, 0, r * 0.05, r * 0.55, r * 0.5, 0, M.rgba(dark, 0.18), null);
+        // eyes: soft blotches open, closed arcs when sleepy
+        const ex = r * 0.27, ey = -r * 0.02;
+        const open = 1 - sleepy;
+        if (open > 0.02) {
+          oval(g, -ex, ey, r * 0.13, r * 0.16 * (0.3 + 0.7 * open), 0, M.rgba(P.ink, 0.38 * open), null);
+          oval(g, ex, ey, r * 0.13, r * 0.16 * (0.3 + 0.7 * open), 0, M.rgba(P.ink, 0.38 * open), null);
+        }
+        if (sleepy > 0.02) {
+          g.strokeStyle = M.rgba(P.ink, 0.35 * sleepy); g.lineWidth = 1.6; g.lineCap = 'round';
+          [-ex, ex].forEach(x => { g.beginPath(); g.arc(x, ey - r * 0.04, r * 0.12, 0.15 * Math.PI, 0.85 * Math.PI); g.stroke(); });
+        }
+        // mouth: tiny curve, bigger smile when happy
+        const my = r * 0.3, w = r * (0.1 + 0.12 * happy), dep = r * (0.05 + 0.12 * happy);
+        g.strokeStyle = M.rgba(P.ink, 0.34); g.lineWidth = 1.6; g.lineCap = 'round';
+        g.beginPath(); g.moveTo(-w, my); g.quadraticCurveTo(0, my + dep * 2, w, my); g.stroke();
+        if (happy > 0.3) {
+          g.fillStyle = M.rgba('#d9a092', 0.35 * ss(0.3, 1, happy));
+          g.beginPath(); g.moveTo(-w, my); g.quadraticCurveTo(0, my + dep * 2, w, my); g.closePath(); g.fill();
+        }
+        disc(g, -r * 0.5, r * 0.18, r * 0.1, M.rgba('#e7b7b9', 0.22 + 0.25 * happy));
+        disc(g, r * 0.5, r * 0.18, r * 0.1, M.rgba('#e7b7b9', 0.22 + 0.25 * happy));
+      },
+    },
+
+    /* ---------- rose ---------- */
+    rose: {
+      h: 150, R: 34, colors: ['#e7b7b9', '#f1ebdf', '#e8c4a8'], up: 0.15, cy: 0, lean: 6, curve: 0,
+      leaf: { len: 46, wid: 18, pos: [0.3, 0.5, 0.7] }, stem: 5.5, note: 9,
+      head(g, R, o, col) {
+        const k = 0.45 + 0.55 * o;
+        const c1 = M.mix(col, P.ink, 0.06), c2 = col, c3 = M.mix(col, P.cream, 0.22);
+        rounded(g, 5, 0.3, R * 0.15 * k, R * 0.62 * k, R * 0.6 * k, c1, OUT);
+        rounded(g, 5, 0.3 + TAU / 10, R * 0.1 * k, R * 0.5 * k, R * 0.48 * k, c2, OUT);
+        rounded(g, 4, 0.1, R * 0.06 * k, R * 0.36 * k, R * 0.38 * k, c3, OUT);
+        // spiral-ish centre
+        const s = R * 0.2 * k;
+        disc(g, 0, 0, s, M.mix(col, P.ink, 0.1));
+        g.strokeStyle = M.rgba(P.ink, 0.13); g.lineWidth = 1.3; g.lineCap = 'round';
+        g.beginPath(); g.arc(0, 0, s * 0.8, 0.3, 4.4); g.stroke();
+        g.beginPath(); g.arc(s * 0.1, 0, s * 0.45, 3.5, 7.2); g.stroke();
+        g.beginPath(); g.moveTo(-s * 0.9, s * 0.2); g.quadraticCurveTo(0, s * 1.2, s * 0.9, 0); g.stroke();
+      },
+    },
+
+    /* ---------- forget-me-not ---------- */
+    forgetmenot: {
+      h: 95, R: 34, colors: ['#b9c3e6', '#e7b7b9'], up: 0.1, cy: 0, lean: 5, curve: 0,
+      leaf: { len: 30, wid: 9, pos: [0.3, 0.55] }, stem: 3.5, note: 10,
+      head(g, R, o, col) {
+        const pts = [[0, 0.02, 0.34], [-0.62, -0.28, 0.28], [0.58, -0.4, 0.3], [-0.3, 0.52, 0.27], [0.45, 0.42, 0.28], [0.05, -0.72, 0.25]];
+        const n = pts.length;
+        g.strokeStyle = M.mix(P.leaf, P.leafDark, 0.4); g.lineWidth = 2; g.lineCap = 'round';
+        pts.forEach(q => { if (q[0] || q[1]) { g.beginPath(); g.moveTo(0, 0); g.lineTo(q[0] * R * 0.7 * o, q[1] * R * 0.7 * o); g.stroke(); } });
+        pts.forEach((q, i) => {
+          const oi = ss(0, 1, o * (n * 0.6 + 1) - i * 0.6);
+          if (oi < 0.02) return;
+          const r = R * q[2] * (0.35 + 0.65 * oi);
+          g.save(); g.translate(q[0] * R, q[1] * R);
+          rounded(g, 5, i, r * 0.2, r * 0.8, r * 0.78, i % 2 ? M.mix(col, P.cream, 0.12) : col, OUT);
+          disc(g, 0, 0, r * 0.3, BUTTER);
+          g.restore();
+        });
+      },
+    },
+
+    /* ---------- lily ---------- */
+    lily: {
+      h: 210, R: 42, colors: ['#f4efe4', '#e7b7b9', '#e8c4a8'], up: 0.1, cy: 0, lean: 10, curve: 8,
+      leaf: { len: 82, wid: 12, pos: [0.25, 0.45] }, stem: 6, note: 11,
+      head(g, R, o, col) {
+        const len = R * 0.98 * (0.3 + 0.7 * o), wid = R * 0.3 * (0.6 + 0.4 * o);
+        const back = M.mix(col, P.ink, 0.07), stripe = M.rgba(M.mix(col, P.cream, 0.5), 0.35);
+        for (let k = 0; k < 3; k++) {
+          g.save(); g.rotate(k * TAU / 3 + Math.PI / 6); pointed(g, len * 0.95, wid, back, OUT); g.restore();
+        }
+        for (let k = 0; k < 3; k++) {
+          g.save(); g.rotate(k * TAU / 3 + Math.PI / 2);
+          pointed(g, len, wid * 1.05, col, OUT);
+          g.translate(len * 0.12, 0); pointed(g, len * 0.7, wid * 0.28, stripe, null);
+          g.restore();
+        }
+        disc(g, 0, 0, R * 0.12, M.mix(P.leaf, BUTTER, 0.5));
+        const sl = R * 0.34 * o;
+        [[-0.5, -0.7], [0.1, -1], [0.7, -0.5], [0.35, 0.8]].forEach(a => {
+          const ang = a[0] + 0.3, x = Math.cos(ang) * sl * (0.7 + 0.3 * Math.abs(a[1])), y = Math.sin(ang * 2.3 + a[1]) * sl;
+          g.strokeStyle = M.rgba(P.ink, 0.1); g.lineWidth = 1;
+          g.beginPath(); g.moveTo(0, 0); g.lineTo(x, y); g.stroke();
+          disc(g, x, y, R * 0.055, M.mix(BUTTER, '#c9a35e', 0.35));
+        });
+      },
+    },
+
+    /* ---------- magic ---------- */
+    magic: {
+      h: 170, R: 36, colors: ['#f4efe4'], up: 0.1, cy: 0, lean: 8, curve: 4, rarity: 0.08,
+      leaf: { len: 56, wid: 20, pos: [0.3, 0.52] }, stem: 5, note: 0,
+      head(g, R, o, col, t) {
+        t = +t || 0;
+        const pc = P.flowers, n = 7, len = R * 0.7 * o, wid = R * 0.42 * (0.7 + 0.3 * o);
+        for (let k = 0; k < n; k++) {
+          g.save(); g.rotate(k / n * TAU - Math.PI / 2);
+          oval(g, R * 0.18 + len / 2, 0, len / 2, wid / 2, 0, pc[k % pc.length], OUT);
+          g.restore();
+        }
+        const r = R * 0.3 * (0.7 + 0.3 * o);
+        disc(g, 0, 0, r, col);
+        const br = 0.5 + 0.12 * Math.sin(t * TAU / 6);      // slow breathing glow, period 6 s
+        const gr = g.createRadialGradient(0, 0, 0, 0, 0, r * 1.7);
+        gr.addColorStop(0, M.rgba('#fbf3d8', br));
+        gr.addColorStop(1, M.rgba('#fbf3d8', 0));
+        g.fillStyle = gr; g.beginPath(); g.arc(0, 0, r * 1.7, 0, TAU); g.fill();
+      },
+    },
+  };
+
+  /* dandelion parachute seed; origin = seed body, pointing up */
+  function drawSeed(g, s) {
+    s = s || 1;
+    g.save(); g.scale(s, s);
+    const top = -26;
+    // soft half-dome
+    const gr = g.createRadialGradient(0, top, 0, 0, top, 15);
+    gr.addColorStop(0, M.rgba(P.cream, 0.4));
+    gr.addColorStop(1, M.rgba(P.cream, 0.1));
+    g.fillStyle = gr; g.beginPath(); g.arc(0, top, 15, Math.PI, TAU); g.closePath(); g.fill();
+    // stalk
+    g.strokeStyle = M.rgba(P.ink, 0.28); g.lineWidth = 1; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(0, -4); g.lineTo(0, top); g.stroke();
+    // filaments with fluffy tips
+    for (let k = 0; k < 7; k++) {
+      const a = Math.PI + (k + 0.5) / 7 * Math.PI, x = Math.cos(a) * 14, y = top + Math.sin(a) * 14;
+      g.strokeStyle = M.rgba(P.cream, 0.55); g.beginPath(); g.moveTo(0, top); g.lineTo(x, y); g.stroke();
+      disc(g, x, y, 1.8, M.rgba(P.cream, 0.7));
+    }
+    // seed body
+    oval(g, 0, 0, 2.6, 5, 0, M.mix(P.soil, P.soilDark, 0.4), null);
+    g.restore();
+  }
+
+  M.flora = { species, drawSeed };
+})();
+
+</script>
+<script>/* js/garden.js */
+/* Тихая полянка — garden: soil mounds, plants, watering can. */
+(function () {
+  const M = window.Meadow, C = M.C, P = C.pal;
+  const SPOTS = C.layout.spots, N = SPOTS.length;
+  const TAU = Math.PI * 2;
+  const GROW_T = 2.5;           // seconds for one growth stage
+  const SEED_T = 0.6;           // seed fall
+  const STEM = [0, 0.28, 0.62, 0.9, 1];   // stem length fraction per stage
+  const MAX_CANS = 2;
+
+  /* ---------------- species ---------------- */
+  const SP = {
+    daisy:      { h: 150, R: 32, colors: ['#f1ebdf', '#e7b7b9', '#ccb6da'], note: 0, up: 0.1,  cy: 0,    lean: 6,  curve: 0,
+                  leaf: { len: 40, wid: 17, pos: [0.28, 0.5] }, stem: 5.5 },
+    tulip:      { h: 140, R: 36, colors: ['#e7b7b9', '#e8c4a8', '#efd8a1', '#ccb6da'], note: 1, up: 0.75, cy: 0, lean: 5, curve: 0,
+                  leaf: { len: 88, wid: 22, base: true }, stem: 6.5 },
+    bellflower: { h: 175, R: 34, colors: ['#ccb6da', '#b9c3e6', '#e7b7b9'], note: 2, up: 0, cy: 0.45, lean: 10, curve: 15,
+                  leaf: { len: 32, wid: 15, pos: [0.3, 0.52, 0.72] }, stem: 4.5 },
+    sunflower:  { h: 230, R: 45, colors: ['#efd8a1', '#e8c4a8'], note: 3, up: 0.1, cy: 0, lean: 12, curve: 0,
+                  leaf: { len: 72, wid: 34, pos: [0.25, 0.45, 0.65] }, stem: 9.5 },
+    poppy:      { h: 160, R: 34, colors: ['#d9a092', '#e7b7b9', '#e8c4a8'], note: 4, up: 0.1, cy: 0, lean: 8, curve: 5,
+                  leaf: { len: 46, wid: 19, pos: [0.3, 0.55] }, stem: 5 },
+    cornflower: { h: 175, R: 30, colors: ['#b9c3e6', '#ccb6da', '#e7b7b9'], note: 5, up: 0.1, cy: 0, lean: 8, curve: 0,
+                  leaf: { len: 54, wid: 9, pos: [0.28, 0.52] }, stem: 4.5 },
+  };
+  let SPECIES = Object.keys(SP);
+  // Review: heads read small on a tablet — enlarge for a 5-year-old.
+  SPECIES.forEach(k => { SP[k].R = Math.round(SP[k].R * 1.3); });
+  const VASE = C.layout.vase || { x: 100, y: 800 };
+  const VASE_MAX = 7;
+
+  /* ---------------- runtime ---------------- */
+  let plants = new Array(N).fill(null);
+  let dying = [];
+  let cans = [];
+  let fx = [];
+  let rainQ = [];
+  let hollow = new Array(N).fill(1);
+  let gn = 0;                       // smoothed night
+  let flying = [];                  // flowers gliding into the vase
+  let vase = [];                    // bouquet entries {species,color,slot}
+  let vaseOut = [];                 // flowers leaving the vase (fading)
+  let vaseWob = 99, vaseSeq = null; // bouquet sway age, note sequence
+  let mglow = [];                   // daytime soft glow on tapped magic flowers
+  let drag = null;                  // { p, gx, gy }
+  let dragCand = null;
+  const vaseP = { happy: 0, puff: 0, blown: 0, sleepy: 0 };
+  const order = SPOTS.map((s, i) => i).sort((a, b) => SPOTS[a].y - SPOTS[b].y || SPOTS[a].x - SPOTS[b].x);
+
+  const stemFrac = v => {
+    const i = Math.max(0, Math.min(3, Math.floor(v)));
+    return M.lerp(STEM[i], STEM[i + 1], M.clamp(v - i, 0, 1));
+  };
+  const ss = M.smoothstep;
+
+  function makePlant(i, st, restored) {
+    const sp = SP[st.species];
+    const pl = {
+      i, st, species: st.species, sp, color: st.color,
+      stage: st.stage, vis: st.stage, anim: null,
+      bx: SPOTS[i].x, by: SPOTS[i].y + 2, dir: (i % 2) ? 1 : -1,
+      period: M.rand(4, 6), ph: M.rand(0, TAU),
+      wobAmp: 0, wobT: 99, cool: 0,
+      seedT: restored ? SEED_T + 1 : 0, landed: !!restored,
+      bloomed: !!restored && st.stage === 4,
+      alpha: 1, watering: false, dead: false,
+      hx: SPOTS[i].x, hy: SPOTS[i].y, ty: SPOTS[i].y, H: 0, ang: 0, o: 0, oEff: 0,
+      c1x: 0, c1y: 0, tx: 0, cyOff: 0,
+      happy: 0, hapAge: 99, sleepy: gn, puff: 0, blown: 0,
+      puffT: 0, puffGo: false, blowing: false, bloomAge: 0, carry: null,
+    };
+    if (restored && st.puffed && st.species === 'dandelion') { pl.puffGo = true; pl.puffT = 4; pl.puff = 1; }
+    return pl;
+  }
+
+  function sync(p) { p.st.stage = p.stage; }
+
+  /* ---------------- pose (stem / head position) ---------------- */
+  function pose(p, t) {
+    const sp = p.sp, v = p.vis, frac = stemFrac(v), R = sp.R;
+    const H = sp.h * frac;
+    const sw = Math.sin(t * TAU / p.period + p.ph);
+    let wob = 0;
+    if (p.wobT < 2) wob = p.wobAmp * 9 * (1 - M.ease.sine(p.wobT / 2)) * Math.sin(p.wobT * TAU / 3.2);
+    const amp = (3.5 + 3 * sp.h / 230) * (0.3 + 0.7 * frac);
+    p.sw = sw;
+    p.H = H;
+    p.tx = p.bx + sw * amp + wob * frac + gn * sp.lean * frac * p.dir + sp.curve * frac * p.dir;
+    p.ty = p.by - H + gn * 0.05 * H;
+    p.c1x = p.bx + (p.tx - p.bx) * 0.12;
+    p.c1y = p.by - H * 0.6;
+    p.ang = M.clamp(Math.atan2(p.tx - p.c1x, p.c1y - p.ty), -0.7, 0.7);
+    const rawO = ss(3, 4, v);
+    p.o = rawO;
+    p.oEff = rawO * (1 - 0.7 * gn);
+    const up = M.lerp(0.42, sp.up, p.oEff) * R;
+    p.hx = p.tx + Math.sin(p.ang) * up;
+    p.hy = p.ty - Math.cos(p.ang) * up;
+    p.cyOff = sp.cy * R;
+  }
+
+  /* ---------------- growth ---------------- */
+  function grow(p) {
+    if (p.dead || p.stage >= 4) return;
+    p.stage++;
+    p.anim = { from: p.vis, to: p.stage, t: 0 };
+    sync(p);
+    if (p.stage === 4) p.st.bloomDay = M.state.day || 0;
+    M.sound('grow', { pitch: p.stage, x: p.bx });
+    M.save();
+  }
+
+  function finishBloom(p) {
+    p.bloomed = true;
+    const first = markSeen(p.species);
+    if (first) M.sound('magic', { x: p.bx }); else M.sound('bloom', { x: p.bx });
+    const y = p.hy + p.cyOff;
+    M.emit('bloom', { x: p.hx, y, color: p.color });
+    fx.push({ k: 'ring', x: p.hx, y, age: 0, life: first ? 2.2 : 1.5, R: p.sp.R * (first ? 1.5 : 1), col: p.color, p });
+  }
+
+  function markSeen(species) {
+    if (!Array.isArray(M.state.seen)) M.state.seen = [];
+    if (M.state.seen.indexOf(species) >= 0) return false;
+    M.state.seen.push(species);
+    M.save();
+    return true;
+  }
+
+  /* species choice: unseen & not in garden first; magic by rarity; dandelion bias for self-planted seeds */
+  function chooseSpecies(dandelionBias) {
+    if (dandelionBias && SP.dandelion && M.chance(0.3)) return 'dandelion';
+    const inGarden = new Set(plants.filter(Boolean).map(q => q.species));
+    if (SP.magic && !inGarden.has('magic') && M.chance(SP.magic.rarity || 0.08)) return 'magic';
+    const normal = SPECIES.filter(s => s !== 'magic');
+    const seen = Array.isArray(M.state.seen) ? M.state.seen : [];
+    let pool = normal.filter(s => seen.indexOf(s) < 0 && !inGarden.has(s));
+    if (!pool.length && normal.some(s => seen.indexOf(s) < 0)) pool = normal.filter(s => seen.indexOf(s) < 0);
+    if (!pool.length) pool = normal;
+    return M.pick(pool);
+  }
+
+  function plantAt(i, species, seedT) {
+    const st = { species, color: M.pick(SP[species].colors), stage: 0, plantedDay: M.state.day || 0, bloomDay: null };
+    M.state.garden[i] = st;
+    plants[i] = makePlant(i, st, false);
+    if (seedT) plants[i].seedT = seedT;
+    M.save();
+    return plants[i];
+  }
+
+  /* ---------------- init / restore ---------------- */
+  function integrateFlora() {
+    const F = M.flora;
+    if (!F || !F.species) return;
+    Object.keys(F.species).forEach(name => {
+      const d = F.species[name];
+      if (!d || typeof d.head !== 'function') return;
+      SP[name] = Object.assign({
+        h: 160, R: 32, colors: P.flowers.slice(0, 3), up: 0.1, cy: 0, lean: 8, curve: 0, stem: 5, note: 0,
+        leaf: { len: 44, wid: 18, pos: [0.3, 0.55] },
+      }, d);
+      SP[name].R = Math.round((d.R || 32) * 1.3);
+      HEADS[name] = d.head;
+    });
+    SPECIES = Object.keys(SP);
+  }
+
+  function init() {
+    integrateFlora();
+    const day = M.state.day || 0;
+    M.state.seen = Array.isArray(M.state.seen) ? M.state.seen.filter(s => typeof s === 'string') : [];
+    vase = (Array.isArray(M.state.vase) ? M.state.vase : []).filter(e => e && typeof e.species === 'string' && e.color)
+      .slice(-VASE_MAX).map(e => ({ species: e.species, color: e.color, slot: e.slot }));
+    const used = new Set();
+    vase.forEach(e => { if (!(e.slot >= 0 && e.slot < VASE_MAX) || used.has(e.slot)) e.slot = -1; else used.add(e.slot); });
+    vase.forEach(e => { if (e.slot < 0) e.slot = freeSlot(); });
+    M.state.vase = vase;
+    let saved = Array.isArray(M.state.garden) ? M.state.garden.slice(0, N) : [];
+    while (saved.length < N) saved.push(null);
+    saved = saved.map(e => {
+      if (!e || !SP[e.species]) return null;
+      const stage = M.clamp(Math.round(+e.stage || 0), 0, 4);
+      const st = { species: e.species, color: e.color || SP[e.species].colors[0], stage,
+                   plantedDay: e.plantedDay || 0, bloomDay: e.bloomDay == null ? null : e.bloomDay };
+      if (stage === 4 && st.bloomDay != null && st.bloomDay <= day - 2) return null;
+      if (e.puffed) st.puffed = true;
+      return st;
+    });
+    M.state.garden = saved;
+    gn = M.world.night || 0;
+    saved.forEach((st, i) => { if (st) { plants[i] = makePlant(i, st, true); pose(plants[i], M.world.t); if (st.stage === 4) markSeen(st.species); } });
+    hollow = plants.map(p => (p ? 0 : 1));
+    M.save();
+  }
+
+  /* ---------------- update ---------------- */
+  function updatePlant(p, dt, t) {
+    if (p.cool > 0) p.cool -= dt;
+    if (p.wobT < 5) p.wobT += dt;
+    p.sleepy = gn;
+    if (p.hapAge < 9) p.hapAge += dt;
+    p.happy = ss(0, 0.5, p.hapAge) * (1 - ss(0.7, 2, p.hapAge));
+    if (p.species === 'dandelion' && p.bloomed && p.stage === 4 && !p.dead) {
+      if (!p.puffGo) {
+        p.bloomAge += dt;
+        if (p.bloomAge >= 40) startPuff(p);
+      } else if (p.puffT < 4) {
+        p.puffT = Math.min(4, p.puffT + dt);
+      }
+      p.puff = M.ease.sine(p.puffT / 4);
+      if (p.blowing) {
+        p.blown = Math.min(1, p.blown + dt / 1.5);
+        if (p.blown >= 1 && !p.dead) {
+          p.alpha -= dt / 2;
+          if (p.alpha <= 0) { p.dead = true; removePlant(p); }
+        }
+      }
+    }
+    if (!p.landed) {
+      p.seedT += dt;
+      if (p.seedT >= SEED_T) {
+        p.landed = true;
+        M.sound('plant', { x: p.bx });
+        for (let k = 0; k < 5; k++) {
+          fx.push({ k: 'puff', x: p.bx + M.rand(-14, 14), y: p.by - 6, vx: M.rand(-16, 16), vy: M.rand(-16, -6),
+                    age: 0, life: 1.1, r: M.rand(6, 9) });
+        }
+      }
+    } else if (p.seedT < SEED_T + 2) p.seedT += dt;
+    if (p.anim) {
+      p.anim.t += dt;
+      const k = M.ease.sine(p.anim.t / GROW_T);
+      p.vis = M.lerp(p.anim.from, p.anim.to, k);
+      if (p.anim.t >= GROW_T) {
+        p.vis = p.anim.to; p.anim = null;
+        if (p.stage === 4 && !p.bloomed && !p.dead) finishBloom(p);
+      }
+    }
+    pose(p, t);
+  }
+
+  function startPuff(p) {
+    if (p.puffGo) return;
+    p.puffGo = true; p.puffT = 0;
+    p.st.puffed = true;
+    M.save();
+  }
+
+  function removePlant(p) {
+    if (plants[p.i] === p) { plants[p.i] = null; M.state.garden[p.i] = null; M.save(); }
+  }
+
+  /* slots in the bouquet: centre first, then outwards */
+  const SLOT_ORDER = [3, 2, 4, 1, 5, 0, 6];
+  const SLOT_ANG = [-0.74, -0.5, -0.26, 0, 0.26, 0.5, 0.74];
+  const SLOT_LEN = [112, 142, 114, 150, 114, 142, 112];
+  function freeSlot() {
+    const used = new Set(vase.map(e => e.slot));
+    flying.forEach(q => used.add(q.carry.slot));
+    for (const sl of SLOT_ORDER) if (!used.has(sl)) return sl;
+    return SLOT_ORDER[0];
+  }
+  function slotAnchor(species, slot) {
+    const a = SLOT_ANG[slot], L = SLOT_LEN[slot];
+    const bx = VASE.x, by = VASE.y - 82;
+    return { x: bx + Math.sin(a) * L, y: by - Math.cos(a) * L, a, L, bx, by };
+  }
+
+  function updateCarry(p, dt) {
+    const c = p.carry;
+    if (!c) return;
+    if (c.mode === 'drag') {
+      const k = 1 - Math.exp(-9 * dt);
+      const nx = c.x + (c.tx - c.x) * k, ny = c.y + (c.ty - c.y) * k;
+      const vx = dt > 0 ? (nx - c.x) / dt : 0;
+      c.x = nx; c.y = ny;
+      c.tilt = M.approach(c.tilt, M.clamp(vx * 0.0014, -0.3, 0.3), 5, dt);
+    } else {
+      c.t += dt;
+      const dur = c.mode === 'vase' ? 0.5 : 0.8;
+      const k = M.ease.inOut(c.t / dur);
+      let ex, ey, etilt = 0, esc = 1;
+      if (c.mode === 'vase') {
+        const a = slotAnchor(p.species, c.slot);
+        ex = a.x; ey = a.y; etilt = a.a; esc = 0.65;
+      } else { ex = p.hx; ey = p.hy; }
+      c.px = M.lerp(c.x0, ex, k);
+      c.py = M.lerp(c.y0, ey, k) - (c.mode === 'return' ? 26 * Math.sin(Math.PI * k) : 0);
+      c.ptilt = M.lerp(c.tilt0, etilt, k);
+      c.psc = M.lerp(1, esc, k);
+      c.pstem = M.lerp(c.stem0, c.mode === 'vase' ? SLOT_LEN[c.slot] - p.sp.up * p.sp.R * 0.65 : c.stem0, k);
+      c.x = c.px; c.y = c.py;
+      if (c.t >= dur) {
+        if (c.mode === 'vase') {
+          const i = flying.indexOf(p); if (i >= 0) flying.splice(i, 1);
+          vase.push({ species: p.species, color: p.color, slot: c.slot });
+          M.state.vase = vase; M.save();
+        } else p.carry = null;
+      }
+    }
+  }
+
+  function carryPose(p) {
+    const c = p.carry;
+    if (c.mode === 'drag') return { x: c.x, y: c.y, tilt: c.tilt, sc: 1, stem: c.stem0 };
+    return { x: c.px, y: c.py, tilt: c.ptilt, sc: c.psc, stem: c.pstem };
+  }
+
+  function spoutPos(c) {
+    const lx = -58, ly = -22, cs = Math.cos(c.tilt), sn = Math.sin(c.tilt);
+    return { x: c.x + lx * cs - ly * sn, y: c.y + lx * sn + ly * cs };
+  }
+
+  function update(dt) {
+    const t = M.world.t;
+    gn = M.approach(gn, M.world.night, 0.9, dt);
+
+    for (let i = 0; i < N; i++) {
+      const p = plants[i];
+      if (p) updatePlant(p, dt, t);
+      const target = (p && p.landed && !p.carry) ? 0 : 1;
+      if (p && p.carry) updateCarry(p, dt);
+      hollow[i] = M.approach(hollow[i], target, 2, dt);
+    }
+    for (let i = flying.length - 1; i >= 0; i--) updateCarry(flying[i], dt);
+    // vase
+    vaseP.sleepy = gn;
+    if (vaseWob < 9) vaseWob += dt;
+    for (let i = vaseOut.length - 1; i >= 0; i--) { vaseOut[i].a -= dt / 1.2; if (vaseOut[i].a <= 0) vaseOut.splice(i, 1); }
+    if (vaseSeq) {
+      vaseSeq.t += dt;
+      while (vaseSeq.i < vaseSeq.list.length && vaseSeq.t >= vaseSeq.i * 0.35) {
+        const e = vaseSeq.list[vaseSeq.i++];
+        playNote(e.species, VASE.x);
+      }
+      if (vaseSeq.i >= vaseSeq.list.length && vaseSeq.t > vaseSeq.list.length * 0.35 + 0.6) vaseSeq = null;
+    }
+    for (let i = mglow.length - 1; i >= 0; i--) { mglow[i].age += dt; if (mglow[i].age >= 1.5) mglow.splice(i, 1); }
+    for (let i = dying.length - 1; i >= 0; i--) {
+      const p = dying[i];
+      p.alpha -= dt;
+      if (p.alpha <= 0) { dying.splice(i, 1); continue; }
+      updatePlant(p, dt, t);
+    }
+
+    // watering cans
+    for (let i = cans.length - 1; i >= 0; i--) {
+      const c = cans[i], p = c.p;
+      c.t += dt;
+      if (p.dead && c.t < 2.6) c.t = 2.6;
+      const tt = c.t;
+      c.alpha = ss(0, 0.4, tt) * (1 - ss(2.6, 3.1, tt));
+      c.tilt = -0.6 * (M.ease.sine(ss(0.3, 0.9, tt)) - M.ease.sine(ss(2.3, 2.8, tt)));
+      c.bob = Math.sin(t * TAU / 4 + c.ph) * 2;
+      c.y = c.y0 + c.bob;
+      if (!c.sounded && tt >= 0.9) { c.sounded = true; if (!p.dead) M.sound('water', { x: p.bx }); }
+      if (tt >= 0.9 && tt <= 2.5 && !p.dead) {
+        c.emit -= dt;
+        if (c.emit <= 0) {
+          c.emit = M.rand(0.07, 0.14);
+          const s = spoutPos(c);
+          const gy = p.by - 6, lx = p.bx + M.rand(-14, 14);
+          const d = Math.max(30, gy - s.y), T = Math.sqrt(2 * d / 380);
+          if (fx.length < 70) fx.push({ k: 'drop', x: s.x, y: s.y, vx: (lx - s.x) / T, vy: 0, gy, age: 0 });
+        }
+      }
+      if (!c.grown && tt >= 2.5) { c.grown = true; if (!p.dead) grow(p); }
+      if (tt >= 3.1) { p.watering = false; cans.splice(i, 1); }
+    }
+
+    // rain
+    for (let i = rainQ.length - 1; i >= 0; i--) {
+      const r = rainQ[i];
+      r.t -= dt;
+      if (r.t <= 0) { rainQ.splice(i, 1); r.p.rain = false; if (!r.p.dead && r.p.stage < 4) grow(r.p); }
+    }
+
+    // effects
+    for (let i = fx.length - 1; i >= 0; i--) {
+      const f = fx[i];
+      f.age += dt;
+      if (f.k === 'drop') {
+        f.vy += 380 * dt; f.x += f.vx * dt; f.y += f.vy * dt;
+        if (f.y >= f.gy) fx.splice(i, 1);
+      } else if (f.k === 'puff') {
+        f.x += f.vx * dt; f.y += f.vy * dt;
+        f.vx *= Math.exp(-1.5 * dt); f.vy *= Math.exp(-1.5 * dt);
+        if (f.age >= f.life) fx.splice(i, 1);
+      } else if (f.k === 'mote') {
+        f.x += (f.vx + M.noise(f.age * 0.8, f.seed) * 10) * dt; f.y += f.vy * dt; f.rot += dt * 0.6;
+        if (f.age >= f.life) fx.splice(i, 1);
+      } else if (f.k === 'ring') {
+        if (f.p && !f.p.dead) { f.x = f.p.hx; f.y = f.p.hy + f.p.cyOff; }
+        if (f.age >= f.life) fx.splice(i, 1);
+      } else if (f.k === 'seed') {
+        if (f.age < 0) continue;
+        const k = f.age / f.life;
+        if (f.target >= 0) {
+          const e = M.ease.inOut(k), tx = SPOTS[f.target].x, ty = SPOTS[f.target].y - 8;
+          f.x = M.lerp(f.sx, tx, e) + M.noise(f.age * 0.5, f.s) * 22 * Math.sin(Math.PI * k);
+          f.y = M.lerp(f.sy, ty, e) - 70 * Math.sin(Math.PI * Math.min(1, k * 1.15));
+        } else {
+          f.vy = M.approach(f.vy, -5, 0.5, dt);
+          f.x += (f.vx + 6 + M.noise(f.age * 0.25 + f.s, f.s) * 14) * dt;
+          f.y += (f.vy + M.noise(f.age * 0.4 + f.s * 2, f.s + 3) * 6) * dt;
+        }
+        f.rot = M.noise(f.age * 0.3 + f.s, f.s + 7) * 0.35;
+        if (f.age >= f.life) {
+          fx.splice(i, 1);
+          if (f.target >= 0 && !plants[f.target] && !M.world.asleep) {
+            plantAt(f.target, chooseSpecies(true), SEED_T * 0.8);
+            M.sound('seedLand', { x: f.x });
+          }
+        }
+      }
+    }
+  }
+
+  /* ---------------- drawing: mounds ---------------- */
+  function drawMound(g, i) {
+    const s = SPOTS[i], x = s.x, y = s.y;
+    // ground shadow
+    g.fillStyle = M.rgba(P.ink, 0.1);
+    g.beginPath(); g.ellipse(x + 4, y + 30, 76, 12, 0, 0, TAU); g.fill();
+    // body
+    const gr = g.createLinearGradient(0, y - 12, 0, y + 36);
+    gr.addColorStop(0, M.mix(P.soil, P.cream, 0.1));
+    gr.addColorStop(1, P.soilDark);
+    g.fillStyle = gr;
+    g.beginPath(); g.ellipse(x, y + 12, 65, 22, 0, 0, TAU); g.fill();
+    // darker top
+    g.fillStyle = M.mix(P.soil, P.soilDark, 0.6);
+    g.beginPath(); g.ellipse(x, y, 47, 11, 0, 0, TAU); g.fill();
+    // hollow
+    const h = hollow[i];
+    if (h > 0.01) {
+      g.fillStyle = M.rgba(M.mix(P.soilDark, P.ink, 0.3), 0.5 * h);
+      g.beginPath(); g.ellipse(x, y, 24, 6.5, 0, 0, TAU); g.fill();
+      g.fillStyle = M.rgba(P.ink, 0.12 * h);
+      g.beginPath(); g.ellipse(x, y - 1.5, 18, 3.8, 0, 0, TAU); g.fill();
+      g.strokeStyle = M.rgba(P.cream, 0.28 * h);
+      g.lineWidth = 2;
+      g.beginPath(); g.ellipse(x, y + 0.5, 24, 6.5, 0, 0.12 * Math.PI, 0.88 * Math.PI); g.stroke();
+    }
+  }
+
+  /* ---------------- drawing: heads ---------------- */
+  function radialPetals(g, n, off, r0, len, wid, col, stroke) {
+    g.fillStyle = col;
+    for (let k = 0; k < n; k++) {
+      g.save(); g.rotate(off + k / n * TAU);
+      g.beginPath(); g.ellipse(r0 + len / 2, 0, Math.max(0.01, len / 2), Math.max(0.01, wid / 2), 0, 0, TAU);
+      g.fill();
+      if (stroke) { g.strokeStyle = stroke; g.lineWidth = 1; g.stroke(); }
+      g.restore();
+    }
+  }
+  function tulipPetal(g, w, h) {
+    g.beginPath(); g.moveTo(0, 0);
+    g.bezierCurveTo(-w * 0.95, -h * 0.2, -w * 0.75, -h * 0.8, 0, -h);
+    g.bezierCurveTo(w * 0.75, -h * 0.8, w * 0.95, -h * 0.2, 0, 0);
+    g.fill();
+  }
+  function bell(g, bs, w, col) {
+    g.fillStyle = col;
+    g.beginPath(); g.moveTo(-bs * 0.14, 0);
+    g.bezierCurveTo(-bs * 0.2, bs * 0.55, -w, bs * 0.65, -w * 1.1, bs * 0.98);
+    g.quadraticCurveTo(0, bs * 1.18, w * 1.1, bs * 0.98);
+    g.bezierCurveTo(w, bs * 0.65, bs * 0.2, bs * 0.55, bs * 0.14, 0);
+    g.closePath(); g.fill();
+    g.fillStyle = M.rgba(M.mix(col, P.ink, 0.3), 0.35);
+    g.beginPath(); g.ellipse(0, bs * 1.0, w * 1.0, Math.max(0.01, bs * 0.09), 0, 0, TAU); g.fill();
+  }
+
+  const HEADS = {
+    daisy(g, R, o, col) {
+      radialPetals(g, 11, 0, R * 0.2, R * 0.72 * o, R * 0.3 * (0.7 + 0.3 * o), col, M.rgba(P.ink, 0.12));
+      g.fillStyle = M.mix('#efd8a1', '#c9a35e', 0.35);
+      g.beginPath(); g.arc(0, 0, R * 0.3 * (0.7 + 0.3 * o), 0, TAU); g.fill();
+      g.fillStyle = M.rgba(P.cream, 0.25);
+      g.beginPath(); g.arc(-R * 0.06, -R * 0.07, R * 0.14, 0, TAU); g.fill();
+    },
+    tulip(g, R, o, col) {
+      g.translate(0, R * 0.75);
+      const w = R * 0.55 * (0.85 + 0.15 * o), h = R * 1.7 * (0.75 + 0.25 * o), spread = 0.45 * o;
+      g.fillStyle = M.mix(col, P.ink, 0.1);
+      g.save(); g.rotate(-spread); tulipPetal(g, w, h); g.restore();
+      g.save(); g.rotate(spread); tulipPetal(g, w, h); g.restore();
+      g.fillStyle = M.mix(col, P.cream, 0.2);
+      tulipPetal(g, w * 0.95, h * 0.96);
+    },
+    bellflower(g, R, o, col, t) {
+      const bells = [{ x: 0, y: R * 0.1, s: 1, ph: 0 }, { x: -R * 0.85, y: 0, s: 0.8, ph: 1.7 }, { x: R * 0.85, y: -R * 0.05, s: 0.72, ph: 3.1 }];
+      g.strokeStyle = M.mix(P.leaf, P.leafDark, 0.4); g.lineWidth = 3; g.lineCap = 'round';
+      bells.forEach(b => { g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(b.x * 0.5, -R * 0.5, b.x, b.y); g.stroke(); });
+      bells.forEach(b => {
+        g.save(); g.translate(b.x, b.y); g.rotate(Math.sin(t * TAU / 5 + b.ph) * 0.07);
+        const bs = R * 1.05 * b.s * (0.55 + 0.45 * o);
+        bell(g, bs, bs * (0.3 + 0.32 * o), b.s < 0.9 ? M.mix(col, P.cream, 0.15) : col);
+        g.restore();
+      });
+    },
+    sunflower(g, R, o, col) {
+      const len = R * 0.55 * o, wid = R * 0.22;
+      radialPetals(g, 14, Math.PI / 14, R * 0.42, len, wid, M.mix(col, '#c9a35e', 0.3), null);
+      radialPetals(g, 14, 0, R * 0.42, len, wid, col, M.rgba(P.ink, 0.1));
+      const r = R * 0.5 * (0.8 + 0.2 * o);
+      const gr = g.createRadialGradient(0, 0, 0, 0, 0, r);
+      gr.addColorStop(0, M.mix(P.soilDark, P.ink, 0.2));
+      gr.addColorStop(1, P.soilDark);
+      g.fillStyle = gr;
+      g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill();
+    },
+    poppy(g, R, o, col) {
+      for (let k = 0; k < 4; k++) {
+        g.save(); g.rotate(k * TAU / 4 + 0.5);
+        g.fillStyle = k % 2 ? M.mix(col, P.cream, 0.15) : col;
+        g.beginPath(); g.ellipse(R * 0.36 * o, 0, Math.max(0.01, R * 0.5 * o), Math.max(0.01, R * 0.55 * o), 0, 0, TAU); g.fill();
+        g.strokeStyle = M.rgba(P.ink, 0.1); g.lineWidth = 1; g.stroke();
+        g.restore();
+      }
+      g.fillStyle = M.mix(P.ink, col, 0.55);
+      g.beginPath(); g.arc(0, 0, R * 0.2, 0, TAU); g.fill();
+    },
+    cornflower(g, R, o, col) {
+      const tip = M.mix(col, P.cream, 0.35);
+      const n = 9, len = R * 0.78 * o, wid = R * 0.26;
+      radialPetals(g, n, 0, R * 0.16, len, wid, col, null);
+      g.fillStyle = tip;
+      for (let k = 0; k < n; k++) {
+        const a = k / n * TAU;
+        g.beginPath(); g.arc(Math.cos(a) * (R * 0.16 + len), Math.sin(a) * (R * 0.16 + len), Math.max(0.01, wid * 0.55 * o), 0, TAU); g.fill();
+      }
+      radialPetals(g, n, Math.PI / n, R * 0.1, len * 0.6, wid * 0.8, M.mix(col, P.ink, 0.12), null);
+      g.fillStyle = M.mix(col, P.ink, 0.3);
+      g.beginPath(); g.arc(0, 0, R * 0.2, 0, TAU); g.fill();
+    },
+  };
+
+  /* ---------------- drawing: plants ---------------- */
+  function leaf(g, ox, oy, ang, side, len, wid, col) {
+    if (len < 1) return;
+    g.save(); g.translate(ox, oy); g.scale(side, 1); g.rotate(ang);
+    g.fillStyle = col;
+    g.beginPath(); g.moveTo(0, 0);
+    g.quadraticCurveTo(len * 0.5, -wid, len, 0);
+    g.quadraticCurveTo(len * 0.5, wid, 0, 0);
+    g.fill();
+    g.strokeStyle = M.rgba(P.ink, 0.08); g.lineWidth = 1; g.stroke();
+    g.restore();
+  }
+
+  function stemPt(p, u) {
+    const a = (1 - u) * (1 - u), b = 2 * (1 - u) * u, c = u * u;
+    return { x: a * p.bx + b * p.c1x + c * p.tx, y: a * p.by + b * p.c1y + c * p.ty };
+  }
+
+  function drawPlant(g, p, t) {
+    const a = p.alpha;
+    if (a <= 0.01) return;
+    const sp = p.sp, v = p.vis, R = sp.R, H = p.H;
+    g.save();
+    g.globalAlpha = a;
+
+    // seed falling
+    if (!p.landed) {
+      const k = p.seedT / SEED_T;
+      const y = M.lerp(p.by - 95, p.by - 3, M.ease.in(k));
+      g.fillStyle = M.rgba(P.soilDark, Math.min(1, p.seedT / 0.25));
+      g.beginPath(); g.ellipse(p.bx, y, 5.5, 8, 0.3, 0, TAU); g.fill();
+    } else {
+      const k = p.seedT - SEED_T;
+      const sa = 1 - ss(0, 0.5, k);
+      if (sa > 0.01) {
+        g.fillStyle = M.rgba(P.soilDark, sa);
+        g.beginPath(); g.ellipse(p.bx, p.by - 3, 5.5 * sa, 7 * sa, 0.3, 0, TAU); g.fill();
+      }
+      const ba = (1 - ss(0.2, 1, v)) * ss(0, 0.6, k);
+      if (ba > 0.01) {
+        // Review: a clearly visible "something is planted here" mark — little soil bump + green tip.
+        g.fillStyle = M.rgba(P.soilDark, 0.9 * ba);
+        g.beginPath(); g.ellipse(p.bx, p.by - 4, 20, 8, 0, Math.PI, TAU); g.fill();
+        const tip = ss(0.3, 1.3, k) * ba;
+        if (tip > 0.02) {
+          g.fillStyle = M.rgba(M.mix(P.leaf, P.grassLight, 0.3), tip);
+          g.beginPath(); g.ellipse(p.bx - 6, p.by - 17, 5.5, 9.5, -0.7, 0, TAU); g.fill();
+          g.beginPath(); g.ellipse(p.bx + 6, p.by - 17, 5.5, 9.5, 0.7, 0, TAU); g.fill();
+        }
+      }
+    }
+
+    const unfold = ss(1, 2, v);
+    if (v > 0.25) {
+      // soft ground shadow
+      const sw = 14 + sp.leaf.len * 0.55 * unfold;
+      g.fillStyle = M.rgba(P.ink, 0.12 * ss(0.2, 1, v));
+      g.beginPath(); g.ellipse(p.bx + 6, p.by + 3, sw, 5, 0, 0, TAU); g.fill();
+    }
+
+    if (H > 1) {
+      // stem
+      g.strokeStyle = M.mix(P.leaf, P.leafDark, 0.5);
+      g.lineWidth = sp.stem * (0.7 + 0.3 * stemFrac(v)); g.lineCap = 'round';
+      g.beginPath(); g.moveTo(p.bx, p.by); g.quadraticCurveTo(p.c1x, p.c1y, p.tx, p.ty); g.stroke();
+
+      // cotyledons (sprout)
+      const cs = ss(0.25, 1, v) * (1 - ss(1.5, 2.3, v));
+      if (cs > 0.02) {
+        const s0 = 15 * cs;
+        g.fillStyle = M.mix(P.leaf, P.grassLight, 0.3);
+        for (let sdir = -1; sdir <= 1; sdir += 2) {
+          g.save(); g.translate(p.tx, p.ty + 2); g.rotate(sdir * (0.8 - 0.2 * cs));
+          g.beginPath(); g.ellipse(0, -s0 * 0.7, s0 * 0.5, s0 * 0.8, 0, 0, TAU); g.fill();
+          g.restore();
+        }
+      }
+
+      // leaves
+      const lscale = 0.7 + 0.3 * ss(2, 4, v);
+      const lf = sp.leaf, droop = gn * 0.3;
+      if (unfold > 0.01) {
+        if (lf.base) {
+          const ab = lerpA(-1.5, -0.85, unfold) + droop * 0.6;
+          for (let sd = -1; sd <= 1; sd += 2) {
+            leaf(g, p.bx + sd * 4, p.by - 3, ab + p.sw * 0.03, sd, lf.len * unfold * lscale, lf.wid * (0.5 + 0.5 * unfold),
+                 sd < 0 ? P.leaf : M.mix(P.leaf, P.leafDark, 0.4));
+          }
+        } else {
+          lf.pos.forEach((pos, k) => {
+            const hAbs = pos * sp.h;
+            if (H < hAbs + 6) return;
+            const kUnf = k < 2 ? unfold : ss(2, 3, v);
+            if (kUnf < 0.01) return;
+            const pt = stemPt(p, Math.min(1, hAbs / H));
+            const side = k % 2 ? 1 : -1;
+            const ang = lerpA(-1.4, -0.45, kUnf) + droop + p.sw * 0.04 * side;
+            leaf(g, pt.x, pt.y, ang, side, lf.len * kUnf * lscale * (1 - k * 0.08), lf.wid * (0.5 + 0.5 * kUnf) * lscale,
+                 k % 2 ? M.mix(P.leaf, P.leafDark, 0.4) : P.leaf);
+          });
+        }
+      }
+
+      // bud / flower head
+      const budS = ss(2.15, 3, v);
+      if (budS > 0.01) {
+        g.save();
+        g.translate(p.hx, p.hy);
+        g.rotate(p.ang + gn * 0.25 * p.dir + (p.species === 'sunflower' ? sunTilt(p.oEff) : 0));
+        if (p.species === 'sunflower') g.translate(0, R * 0.12 * M.world.evening * p.oEff);
+        const o = p.oEff;
+        const budA = budS * (1 - ss(0.3, 0.85, o));
+        if (budA > 0.01) {
+          g.globalAlpha = a * budA;
+          const bs = 0.6 + 0.4 * budS;
+          g.fillStyle = M.mix(p.color, P.leaf, 0.3);
+          g.beginPath(); g.ellipse(0, 0, R * 0.32 * bs, R * 0.46 * bs, 0, 0, TAU); g.fill();
+          g.fillStyle = M.mix(P.leaf, P.leafDark, 0.2);
+          g.beginPath(); g.ellipse(0, R * 0.2 * bs, R * 0.3 * bs, R * 0.28 * bs, 0, 0, Math.PI); g.fill();
+        }
+        if (o > 0.02) {
+          g.globalAlpha = a * ss(0.02, 0.35, o);
+          HEADS[p.species](g, R, o, p.color, t, p);
+        }
+        g.restore();
+      }
+    }
+    g.restore();
+  }
+  function lerpA(a, b, t) { return a + (b - a) * t; }
+  // sunflower turns to the sun (right) by day, droops a little towards evening
+  function sunTilt(o) { const ev = M.world.evening; return o * (0.24 * (1 - ev) + 0.1 * ev); }
+
+  /* a cut flower in hand / in the vase: head at (hx,hy) anchor, stem hangs along the tilt */
+  function drawHand(g, p, species, col, hx, hy, tilt, sc, stemLen, o, t, fp, alpha) {
+    const d = SP[species], H = HEADS[species];
+    if (!d || !H || alpha <= 0.01) return;
+    g.save();
+    g.globalAlpha = alpha;
+    g.translate(hx, hy);
+    g.rotate(tilt);
+    const upOff = d.up * d.R * sc;
+    g.strokeStyle = M.mix(P.leaf, P.leafDark, 0.5);
+    g.lineWidth = d.stem * (0.7 + 0.3 * sc); g.lineCap = 'round';
+    g.beginPath(); g.moveTo(0, upOff * 0.5); g.lineTo(0, upOff + Math.max(4, stemLen)); g.stroke();
+    leaf(g, 0, upOff + stemLen * 0.5, -0.7, 1, Math.min(d.leaf.len, 64) * sc, d.leaf.wid * 0.8 * sc, P.leaf);
+    g.save();
+    g.scale(sc, sc);
+    if (species === 'sunflower') g.rotate(sunTilt(o));
+    H(g, d.R, o, col, t, fp);
+    g.restore();
+    g.restore();
+  }
+
+  /* ---------------- drawing: cans and effects ---------------- */
+  function drawCan(g, c) {
+    if (c.alpha <= 0.01) return;
+    g.save();
+    g.globalAlpha = c.alpha;
+    g.translate(c.x, c.y);
+    g.rotate(c.tilt);
+    const body = M.mix(P.waterDeep, P.cream, 0.28), dark = M.mix(P.waterDeep, P.ink, 0.15);
+    // handle
+    g.strokeStyle = dark; g.lineWidth = 7; g.lineCap = 'round';
+    g.beginPath(); g.arc(28, 0, 16, -Math.PI / 2, Math.PI / 2); g.stroke();
+    // spout
+    g.lineWidth = 9;
+    g.beginPath(); g.moveTo(-24, 8); g.lineTo(-54, -18); g.stroke();
+    g.fillStyle = dark;
+    g.beginPath(); g.ellipse(-58, -22, 9, 5, -0.9, 0, TAU); g.fill();
+    // body
+    g.fillStyle = body;
+    g.beginPath();
+    g.moveTo(-26, -20); g.lineTo(26, -20);
+    g.quadraticCurveTo(34, 0, 28, 20);
+    g.quadraticCurveTo(0, 28, -28, 20);
+    g.quadraticCurveTo(-34, 0, -26, -20);
+    g.fill();
+    g.strokeStyle = M.rgba(P.ink, 0.12); g.lineWidth = 1.5; g.stroke();
+    g.fillStyle = M.mix(body, P.ink, 0.15);
+    g.beginPath(); g.ellipse(0, -20, 24, 5, 0, 0, TAU); g.fill();
+    // tiny face
+    g.fillStyle = M.rgba(P.ink, 0.75);
+    g.beginPath(); g.arc(-8, 2, 2.3, 0, TAU); g.fill();
+    g.beginPath(); g.arc(8, 2, 2.3, 0, TAU); g.fill();
+    g.strokeStyle = M.rgba(P.ink, 0.6); g.lineWidth = 1.8;
+    g.beginPath(); g.arc(0, 6, 5, 0.2 * Math.PI, 0.8 * Math.PI); g.stroke();
+    g.restore();
+  }
+
+  function drawFx(g) {
+    for (const f of fx) {
+      if (f.k === 'drop') {
+        const al = Math.min(1, f.age / 0.15) * ss(0, 30, f.gy - f.y);
+        g.fillStyle = M.rgba(P.waterLight, 0.85 * al);
+        g.beginPath(); g.ellipse(f.x, f.y, 2.8, 4, 0, 0, TAU); g.fill();
+      } else if (f.k === 'puff') {
+        const k = f.age / f.life;
+        g.fillStyle = M.rgba(M.mix(P.soil, P.grass, 0.3), 0.32 * (1 - k) * ss(0, 0.12, k));
+        g.beginPath(); g.arc(f.x, f.y, f.r * (0.7 + 0.8 * k), 0, TAU); g.fill();
+      } else if (f.k === 'mote') {
+        const k = f.age / f.life;
+        g.fillStyle = M.rgba(f.col, 0.8 * ss(0, 0.25, k) * (1 - ss(0.55, 1, k)));
+        g.save(); g.translate(f.x, f.y); g.rotate(f.rot);
+        g.beginPath(); g.ellipse(0, 0, 4.5, 2.6, 0, 0, TAU); g.fill();
+        g.restore();
+      } else if (f.k === 'seed') {
+        if (f.age < 0) continue;
+        const k = f.age / f.life;
+        const al = ss(0, 0.12, k) * (f.target >= 0 ? 1 - ss(0.93, 1, k) : 1 - ss(0.5, 1, k));
+        if (al <= 0.01) continue;
+        g.save(); g.globalAlpha = al; g.translate(f.x, f.y); g.rotate(f.rot); g.scale(f.sc, f.sc);
+        if (M.flora && M.flora.drawSeed) M.flora.drawSeed(g, 1);
+        else {
+          g.strokeStyle = M.rgba(P.cream, 0.8); g.lineWidth = 1.5; g.lineCap = 'round';
+          g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -20); g.stroke();
+          g.fillStyle = M.rgba(P.cream, 0.9);
+          g.beginPath(); g.arc(0, -22, 5, 0, TAU); g.fill();
+          g.fillStyle = M.rgba(P.soil, 0.9);
+          g.beginPath(); g.ellipse(0, 2, 2, 3.4, 0, 0, TAU); g.fill();
+        }
+        g.restore();
+      } else if (f.k === 'ring') {
+        const k = M.clamp(f.age / f.life);
+        const r = f.R * 0.9 + 70 * M.ease.out(k);
+        const al = 0.22 * Math.sin(Math.PI * k);
+        g.strokeStyle = M.rgba(M.mix(f.col, P.firefly, 0.5), al);
+        g.lineWidth = 1.5 + 3 * (1 - k);
+        g.beginPath(); g.arc(f.x, f.y, r, 0, TAU); g.stroke();
+      }
+    }
+  }
+
+  /* ---------------- drawing: vase on a stump ---------------- */
+  function vaseFlowerPose(e, t) {
+    const a = slotAnchor(e.species, e.slot);
+    const w = vaseWob < 2.5 ? 0.05 * (1 - M.ease.sine(vaseWob / 2.5)) * Math.sin(vaseWob * TAU / 3.2 + e.slot * 0.3) : 0;
+    const ang = a.a + w + Math.sin(t * TAU / 4.5 + e.slot * 1.3) * 0.025;
+    return { x: a.bx + Math.sin(ang) * a.L, y: a.by - Math.cos(ang) * a.L, ang, L: a.L };
+  }
+
+  function drawVaseFlower(g, e, t, alpha) {
+    const d = SP[e.species];
+    if (!d || !HEADS[e.species]) return;
+    const q = vaseFlowerPose(e, t), o = 1 - 0.7 * gn;
+    drawHand(g, null, e.species, e.color, q.x, q.y, q.ang, 0.65, q.L - d.up * d.R * 0.65, o, t, vaseP, alpha);
+  }
+
+  function drawVase(g, t) {
+    const x = VASE.x, y = VASE.y;
+    // shadow
+    g.fillStyle = M.rgba(P.ink, 0.12);
+    g.beginPath(); g.ellipse(x + 4, y + 4, 62, 11, 0, 0, TAU); g.fill();
+    // stump
+    const bark = M.mix(P.bark, P.cream, 0.12);
+    const gr = g.createLinearGradient(x - 48, 0, x + 48, 0);
+    gr.addColorStop(0, M.mix(bark, P.ink, 0.12)); gr.addColorStop(0.5, bark); gr.addColorStop(1, M.mix(bark, P.ink, 0.1));
+    g.fillStyle = gr;
+    g.beginPath();
+    g.moveTo(x - 46, y - 2);
+    g.quadraticCurveTo(x - 38, y - 22, x - 38, y - 54);
+    g.lineTo(x + 38, y - 54);
+    g.quadraticCurveTo(x + 38, y - 22, x + 47, y - 2);
+    g.quadraticCurveTo(x, y + 12, x - 46, y - 2);
+    g.fill();
+    g.fillStyle = M.mix(P.soil, P.cream, 0.35);
+    g.beginPath(); g.ellipse(x, y - 54, 38, 10, 0, 0, TAU); g.fill();
+    g.strokeStyle = M.rgba(P.soilDark, 0.22); g.lineWidth = 1.6;
+    g.beginPath(); g.ellipse(x, y - 54, 22, 5.5, 0, 0, TAU); g.stroke();
+    // vase: back (water + stems), then flowers, then glass front
+    const top = y - 54, vh = 84, bw = 30, mw = 17;
+    const body = () => {
+      g.beginPath();
+      g.moveTo(x - mw, top - vh);
+      g.bezierCurveTo(x - mw, top - vh * 0.65, x - bw - 8, top - vh * 0.5, x - bw, top - vh * 0.22);
+      g.quadraticCurveTo(x - bw + 2, top, x - bw + 12, top);
+      g.lineTo(x + bw - 12, top);
+      g.quadraticCurveTo(x + bw - 2, top, x + bw, top - vh * 0.22);
+      g.bezierCurveTo(x + bw + 8, top - vh * 0.5, x + mw, top - vh * 0.65, x + mw, top - vh);
+      g.closePath();
+    };
+    g.fillStyle = M.rgba(P.waterLight, 0.22);
+    body(); g.fill();
+    vaseOut.forEach(e => drawVaseFlower(g, e.e, t, e.a));
+    vase.forEach(e => drawVaseFlower(g, e, t, 1));
+    g.fillStyle = M.rgba(P.waterLight, 0.2);
+    body(); g.fill();
+    g.strokeStyle = M.rgba(P.cream, 0.5); g.lineWidth = 2;
+    body(); g.stroke();
+    g.strokeStyle = M.rgba(P.cream, 0.4); g.lineWidth = 3; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(x - bw + 7, top - vh * 0.42); g.quadraticCurveTo(x - bw + 9, top - vh * 0.2, x - bw + 15, top - 8); g.stroke();
+    g.strokeStyle = M.rgba(P.cream, 0.4); g.lineWidth = 1.5;
+    g.beginPath(); g.ellipse(x, top - vh, mw, 3.5, 0, 0, TAU); g.stroke();
+  }
+
+  function drawCarried(g, t) {
+    const list = flying.slice();
+    plants.forEach(p => { if (p && p.carry) list.push(p); });
+    list.forEach(p => {
+      const q = carryPose(p);
+      // soft shadow while lifted
+      drawHand(g, p, p.species, p.color, q.x, q.y, q.tilt, q.sc, q.stem, p.oEff || 1, t, p, 1);
+    });
+  }
+
+  function headGlowSpots() {
+    const out = [];
+    plants.forEach(p => {
+      if (!p || p.species !== 'magic' || !p.bloomed || p.blowing || p.dead) return;
+      if (p.carry) { const q = carryPose(p); out.push({ x: q.x, y: q.y + p.cyOff * q.sc, R: p.sp.R * q.sc, a: p.alpha, col: p.color, p }); }
+      else out.push({ x: p.hx, y: p.hy + p.cyOff, R: p.sp.R, a: p.alpha * (0.4 + 0.6 * p.o), col: p.color, p });
+    });
+    flying.forEach(p => { if (p.species === 'magic') { const q = carryPose(p); out.push({ x: q.x, y: q.y + p.cyOff * q.sc, R: p.sp.R * q.sc, a: 1, col: p.color, p }); } });
+    vase.forEach(e => {
+      if (e.species !== 'magic' || !SP.magic) return;
+      const q = vaseFlowerPose(e, M.world.t);
+      out.push({ x: q.x, y: q.y + SP.magic.cy * SP.magic.R * 0.65, R: SP.magic.R * 0.65, a: 1, col: e.color, p: null });
+    });
+    return out;
+  }
+
+  function haloAt(g, x, y, r, a, col) {
+    if (a <= 0.003) return;
+    const gr = g.createRadialGradient(x, y, 0, x, y, r);
+    const c = M.mix(P.firefly, col, 0.3);
+    gr.addColorStop(0, M.rgba(c, a)); gr.addColorStop(0.55, M.rgba(c, a * 0.4)); gr.addColorStop(1, M.rgba(c, 0));
+    g.fillStyle = gr;
+    g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
+  }
+
+  function drawGlowLayer(g, t) {
+    if (gn > 0.02) {
+      const breath = 0.8 + 0.2 * Math.sin(t * TAU / 6);
+      headGlowSpots().forEach(s => haloAt(g, s.x, s.y, s.R * 2.3, 0.35 * gn * breath * s.a, s.col));
+    }
+    mglow.forEach(m => {
+      const p = m.p; if (!p || p.dead || p.carry) return;
+      haloAt(g, p.hx, p.hy + p.cyOff, p.sp.R * 2.3, 0.3 * Math.sin(Math.PI * m.age / 1.5), p.color);
+    });
+  }
+
+  /* ---------------- input ---------------- */
+  function vaseHit(x, y) {
+    return x > VASE.x - 80 && x < VASE.x + 80 && y > VASE.y - 235 && y < VASE.y + 12;
+  }
+
+  function playNote(species, x) {
+    if (species === 'magic') M.sound('magic', { x });
+    else M.sound('flowerNote', { pitch: SP[species] ? SP[species].note || 0 : 0, x });
+  }
+
+  function tapVase() {
+    if (M.world.asleep) { if (vaseWob > 3) vaseWob = 1.4; return true; }
+    if (!vase.length) { M.sound('tapEmpty', { x: VASE.x }); return true; }
+    if (vaseSeq) return true;
+    vaseWob = 0;
+    vaseSeq = { t: 0, i: 0, list: vase.slice().sort((a, b) => a.slot - b.slot) };
+    return true;
+  }
+
+  function blow(p) {
+    if (p.blowing) return;
+    p.blowing = true; p.blown = 0;
+    M.sound('puff', { x: p.bx });
+    const cx = p.hx, cy = p.hy + p.cyOff;
+    const reserved = new Set(fx.filter(f => f.k === 'seed' && f.target >= 0).map(f => f.target));
+    const empties = [];
+    for (let i = 0; i < N; i++) if (!plants[i] && !reserved.has(i)) empties.push(i);
+    empties.sort(() => Math.random() - 0.5);
+    const nland = Math.min(empties.length, M.randInt(1, 2));
+    for (let k = 0; k < 8; k++) {
+      const land = k < nland;
+      fx.push({ k: 'seed', x: cx + M.rand(-10, 10), y: cy + M.rand(-10, 10), sx: cx, sy: cy, vx: M.rand(0, 12), vy: -M.rand(10, 18),
+                age: -(k * 0.16 + M.rand(0, 0.2)), life: land ? M.rand(5, 6.5) : M.rand(6, 9), s: M.rand(0, 50),
+                target: land ? empties[k] : -1, rot: 0, sc: M.rand(0.85, 1.1) });
+    }
+  }
+
+  function carryable(p) {
+    return p && p.bloomed && p.stage === 4 && p.vis > 3.98 && !p.anim && !p.carry && !p.blowing && !p.dead
+      && p.alpha > 0.99 && !(p.species === 'dandelion' && p.puff > 0.05);
+  }
+
+  function hitPlantForDrag(x, y) {
+    let best = null, bd = 1e9;
+    plants.forEach(p => {
+      if (!carryable(p)) return;
+      const hxx = p.hx, hyy = p.hy + p.cyOff, r = p.sp.R * 1.25 + 14;
+      let d = M.dist(x, y, hxx, hyy);
+      let ok = d < r;
+      if (!ok) {
+        for (let u = 0.55; u <= 1; u += 0.075) {
+          const q = stemPt(p, u);
+          const dd = M.dist(x, y, q.x, q.y);
+          if (dd < 30) { ok = true; d = dd + r; break; }
+        }
+      }
+      if (ok && d < bd) { bd = d; best = p; }
+    });
+    return best;
+  }
+
+  function canDrag(x, y) {
+    if (M.world.asleep || drag) return false;
+    dragCand = hitPlantForDrag(x, y);
+    return !!dragCand;
+  }
+
+  function dragStart(x0, y0) {
+    const p = dragCand && carryable(dragCand) ? dragCand : hitPlantForDrag(x0, y0);
+    dragCand = null;
+    if (!p) return;
+    const hy = p.hy + p.cyOff;
+    p.carry = { mode: 'drag', x: p.hx, y: p.hy, tx: p.hx, ty: p.hy, tilt: 0, stem0: p.sp.h * 0.7 - p.sp.up * p.sp.R };
+    drag = { p, gx: p.hx - x0, gy: p.hy - y0 };
+    p.wobT = 5;
+    M.sound('pick', { x: p.bx });
+  }
+
+  function dragMove(x, y) {
+    if (!drag || !drag.p.carry || drag.p.carry.mode !== 'drag') return;
+    const c = drag.p.carry;
+    c.tx = M.clamp(x + drag.gx, M.view.x0 + 20, M.view.x1 - 20);
+    c.ty = M.clamp(y + drag.gy, M.view.y0 + 40, M.view.y1 - 10);
+  }
+
+  function dragEnd(x, y, _M, cancelled) {
+    const d = drag; drag = null;
+    if (!d) return;
+    const p = d.p, c = p.carry;
+    if (!c || c.mode !== 'drag' || p.dead) return;
+    c.t = 0; c.x0 = c.x; c.y0 = c.y; c.tilt0 = c.tilt; c.stem0 = c.stem0;
+    if (!cancelled && M.dist(x, y, VASE.x, VASE.y - 70) < 130) {
+      c.mode = 'vase';
+      c.slot = freeSlot();
+      // oldest leaves when the bouquet is full
+      while (vase.length + flying.length >= VASE_MAX && vase.length) {
+        const old = vase.shift();
+        vaseOut.push({ e: old, a: 1 });
+        if (vase.length + flying.length < VASE_MAX) { c.slot = old.slot; break; }
+      }
+      if (vase.some(e => e.slot === c.slot)) c.slot = freeSlot();
+      if (plants[p.i] === p) { plants[p.i] = null; M.state.garden[p.i] = null; }
+      flying.push(p);
+      M.state.vase = vase;
+      M.save();
+      M.sound('vase', { x: VASE.x });
+    } else {
+      c.mode = 'return';
+      M.sound('return', { x: p.bx });
+    }
+  }
+
+  function hitTest(x, y) {
+    let best = -1, bd = 1e9;
+    for (let i = 0; i < N; i++) {
+      const s = SPOTS[i], p = plants[i];
+      let half = 75, top = s.y - 60;
+      if (p) {
+        half = Math.max(75, p.sp.R + 25);
+        top = Math.min(top, p.ty - p.sp.R * 1.4 - 20);
+      }
+      if (x < s.x - half || x > s.x + half || y < top || y > s.y + 35) continue;
+      const d = Math.abs(x - s.x) + 0.1 * Math.abs(y - s.y);
+      if (d < bd) { bd = d; best = i; }
+    }
+    return best;
+  }
+
+  function tinySway(p, amp) {
+    if (p.cool > 0) return;
+    p.wobAmp = amp; p.wobT = 0; p.cool = 1.5;
+  }
+
+  function tap(x, y) {
+    if (vaseHit(x, y)) return tapVase();
+    const i = hitTest(x, y);
+    if (i < 0) return false;
+    const p = plants[i];
+    if (M.world.asleep) { if (p) tinySway(p, 0.3); return true; }
+
+    if (!p) { plantAt(i, chooseSpecies(false)); return true; }
+    if (p.carry) return true;
+    if (!p.landed) return true;
+    if (p.stage >= 4) {
+      if (!p.bloomed || p.anim || p.blowing) return true;
+      if (p.species === 'dandelion' && p.puff > 0.05) { if (p.puff >= 0.95) blow(p); return true; }
+      if (p.cool > 0) return true;
+      p.wobAmp = 1; p.wobT = 0; p.cool = 1.5; p.hapAge = 0;
+      const n = M.randInt(1, 2);
+      for (let k = 0; k < n; k++) {
+        fx.push({ k: 'mote', x: p.hx + M.rand(-p.sp.R * 0.6, p.sp.R * 0.6), y: p.hy + p.cyOff + M.rand(-6, 6),
+                  vx: M.rand(-6, 6), vy: -M.rand(14, 22), age: 0, life: 3.2, rot: M.rand(0, TAU), seed: M.rand(0, 50),
+                  col: p.species === 'daisy' ? '#efd8a1' : p.color });
+      }
+      playNote(p.species, p.bx);
+      if (p.species === 'magic') mglow.push({ p, age: 0 });
+      return true;
+    }
+    if (p.watering || cans.length >= MAX_CANS) return true;
+    p.watering = true;
+    const cy = p.by - M.clamp(p.H + 55, 125, 280);
+    cans.push({ p, t: 0, x: p.bx + 100, y0: cy, y: cy, tilt: 0, alpha: 0, bob: 0, ph: M.rand(0, TAU),
+                emit: 0, sounded: false, grown: false });
+    return true;
+  }
+
+  /* ---------------- events ---------------- */
+  M.on('rain', d => {
+    if (!d) return;
+    const x0 = Math.min(d.x0, d.x1), x1 = Math.max(d.x0, d.x1), dur = d.duration || 6;
+    plants.forEach(p => {
+      if (p && p.stage >= 4 && p.bloomed && !p.dead && p.bx >= x0 && p.bx <= x1) {
+        if (p.species === 'dandelion') startPuff(p);
+        if (p.wobT >= 2 && !p.carry) { p.wobAmp = 0.8; p.wobT = 0; p.hapAge = 0; }
+      }
+      if (!p || p.stage >= 4 || p.rain || !p.landed || p.bx < x0 || p.bx > x1) return;
+      p.rain = true;
+      rainQ.push({ p, t: dur * 0.6 });
+    });
+  });
+  M.on('gardenReset', () => {
+    drag = null; dragCand = null;
+    plants.forEach((p, i) => { if (p) { p.carry = null; p.dead = true; p.alpha = 1; dying.push(p); plants[i] = null; } });
+    fx = fx.filter(f => f.k !== 'seed'); mglow = [];
+    rainQ = [];
+    M.state.garden = new Array(N).fill(null);
+    M.save();
+  });
+  M.on('newday', () => { /* flowers reopen smoothly: gn follows M.world.night */ });
+
+  M.garden = {
+    flowers() {
+      const out = [];
+      plants.forEach(p => {
+        if (p && p.bloomed && p.stage === 4 && !p.carry && !p.blowing && !p.dead)
+          out.push({ id: p.i, x: p.hx, y: p.hy + p.cyOff, color: p.color, open: p.oEff, species: p.species, bx: p.bx, by: p.by, h: p.H });
+      });
+      return out;
+    },
+  };
+
+  M.register({
+    name: 'garden',
+    layers: [40, 45, 47, 60, 92],
+    init,
+    update,
+    draw(g, _M, layer) {
+      const t = M.world.t;
+      if (layer === 40) {
+        order.forEach(i => drawMound(g, i));
+      } else if (layer === 45) {
+        const all = dying.concat(plants.filter(q => q && !q.carry)).sort((a, b) => a.by - b.by || a.bx - b.bx);
+        all.forEach(p => drawPlant(g, p, t));
+      } else if (layer === 47) {
+        drawVase(g, t);
+      } else if (layer === 60) {
+        drawFx(g);
+        drawCarried(g, t);
+        cans.forEach(c => drawCan(g, c));
+      } else if (layer === 92) {
+        drawGlowLayer(g, t);
+      }
+    },
+    tap, canDrag, dragStart, dragMove, dragEnd,
+  });
+})();
+
+</script>
+<script>/* js/critters.js */
+/* Тихая полянка — critters: bush + hedgehog, ladybug, snail, butterflies, fireflies. */
+(function () {
+  const M = window.Meadow, C = M.C, P = C.pal;
+  const TAU = Math.PI * 2;
+  const BUSH = C.layout.bush;
+
+  const ell = (g, x, y, rx, ry, col, rot) => {
+    g.beginPath(); g.ellipse(x, y, Math.max(0.01, rx), Math.max(0.01, ry), rot || 0, 0, TAU);
+    g.fillStyle = col; g.fill();
+  };
+  const circ = (g, x, y, r, col) => {
+    g.beginPath(); g.arc(x, y, Math.max(0.01, r), 0, TAU); g.fillStyle = col; g.fill();
+  };
+  const flowersNow = () => (M.garden && M.garden.flowers ? (M.garden.flowers() || []) : []);
+
+  /* ---------------- state ---------------- */
+  // hedgehog
+  const hh = { st: 'hidden', t: 0, p: 0, sleep: 0, rustle: 3, sniffed: false };
+  // ladybug
+  const STONE = { x: 820, y: 905, rx: 78, ry: 27 };
+  const lb = { phase: 1.2, ang: 0, walk: 1, tapT: -1, sleep: 0 };
+  // snail
+  const sn = { x: 60, dir: 1, face: 1, pause: 0, move: 1, ret: 0, tapT: 0 };
+  // butterflies
+  let bf = [];
+  let spawnT = null;
+  let fl = [];
+  // caterpillar -> cocoon -> butterfly (one at a time)
+  let cr = null;
+  let crSpawn = null, crFirstDone = false;
+  // fireflies
+  const ff = [];
+  let ffAlpha = 0;
+
+  /* ---------------- init ---------------- */
+  function init() {
+    for (let i = 0; i < 6; i++) {
+      const ax = 140 + (i + M.rand(0.1, 0.9)) * (1320 / 6), ay = M.rand(480, 920);
+      ff.push({
+        ax, ay, gx: ax, gy: ay, seed: i * 7.3 + 1.7, period: M.rand(4, 7), ph: M.rand(0, TAU),
+        x: ax, y: ay, swell: 0, swellT: 0,
+      });
+    }
+    sn.x = M.rand(300, 1200); sn.dir = M.chance(0.5) ? 1 : -1; sn.face = sn.dir;
+    fl = flowersNow();
+    if (fl.length) spawnT = M.rand(2, 5);
+    M.on('bloom', () => { if (spawnT == null && M.world.evening < 0.5) spawnT = M.rand(2, 5); });
+    M.on('newday', () => {
+      hh.st = 'hidden'; hh.t = 0; hh.p = 0; hh.rustle = 3;
+      lb.tapT = -1; sn.tapT = 0; sn.pause = 0;
+    });
+  }
+
+  /* ---------------- update ---------------- */
+  function updateHedgehog(dt) {
+    const w = M.world;
+    hh.sleep = M.approach(hh.sleep, w.night > 0.6 ? 1 : 0, 1.0, dt);
+    if (hh.rustle < 3) hh.rustle += dt;
+    hh.t += dt;
+    if (hh.st === 'out') {
+      hh.p = M.ease.inOut(hh.t / 1.0);
+      if (hh.t >= 1) { hh.st = 'sniff'; hh.t = 0; hh.p = 1; M.sound('hedgehog', { x: BUSH.x + 110 }); }
+    } else if (hh.st === 'sniff') {
+      hh.p = 1;
+      if (hh.t >= 3) { hh.st = 'back'; hh.t = 0; }
+    } else if (hh.st === 'back') {
+      hh.p = 1 - M.ease.inOut(hh.t / 1.0);
+      if (hh.t >= 1) { hh.st = 'hidden'; hh.t = 0; hh.p = 0; }
+    }
+  }
+
+  function updateLadybug(dt) {
+    const w = M.world;
+    lb.sleep = M.approach(lb.sleep, w.night > 0.4 ? 1 : 0, 0.8, dt);
+    const pauseK = 0.15 + 0.85 * M.smoothstep(-0.5, 0.3, Math.sin(w.t * 0.17 + 1));
+    const target = (1 - lb.sleep) * pauseK * (lb.tapT >= 0 ? 0 : 1);
+    lb.walk = M.approach(lb.walk, target, 1.2, dt);
+    lb.phase += dt * TAU / 30 * lb.walk;
+    const wantAng = Math.cos(lb.phase) >= 0 ? 0 : Math.PI;
+    // rotate smoothly along the shortest path
+    let d = wantAng - lb.ang;
+    while (d > Math.PI) d -= TAU;
+    while (d < -Math.PI) d += TAU;
+    if (lb.walk > 0.05) lb.ang += d * (1 - Math.exp(-1.6 * dt));
+    if (lb.tapT >= 0) { lb.tapT += dt; if (lb.tapT >= 2) lb.tapT = -1; }
+  }
+
+  function updateSnail(dt) {
+    const w = M.world;
+    if (sn.tapT > 0) sn.tapT -= dt;
+    const sleeping = w.night > 0.5;
+    sn.ret = M.approach(sn.ret, (sn.tapT > 0 || sleeping) ? 1 : 0, 3.0, dt);
+    if (sn.ret > 0.98) sn.ret = 1;
+    let goMove = 1;
+    if (sn.pause > 0) { sn.pause -= dt; goMove = 0; if (sn.pause <= 0) { sn.dir = -sn.dir; } }
+    if (sn.ret > 0.05) goMove = 0;
+    sn.move = M.approach(sn.move, goMove, 1.5, dt);
+    sn.face = M.approach(sn.face, sn.dir, 1.4, dt);
+    if (Math.abs(sn.face) < 0.03) sn.face = sn.dir * 0.03;
+    sn.x += sn.dir * 12 * sn.move * dt * (1 - sn.ret);
+    if (sn.pause <= 0 && ((sn.dir > 0 && sn.x >= 1540) || (sn.dir < 0 && sn.x <= 60))) {
+      sn.x = M.clamp(sn.x, 60, 1540); sn.pause = 6;
+    }
+  }
+
+  function pickFlower(b, avoidSame) {
+    const cands = fl.filter(f => f.open > 0.4 &&
+      !(avoidSame && M.dist(f.x, f.y, b.tx, b.ty) < 20) &&
+      !bf.some(o => o !== b && o.state !== 'leave' && M.dist(f.x, f.y, o.tx, o.ty) < 20));
+    return cands.length ? M.pick(cands) : null;
+  }
+
+  function startLeave(b) {
+    const v = M.view;
+    b.state = 'leave';
+    b.tx = b.x < (v.x0 + v.x1) / 2 ? v.x0 - 140 : v.x1 + 140;
+    b.ty = Math.max(v.y0 + 40, b.y - 160);
+  }
+
+  function spawnButterfly() {
+    const v = M.view;
+    const left = M.chance(0.5);
+    const b = {
+      x: left ? v.x0 - 50 : v.x1 + 50, y: M.rand(260, 560), vx: 0, vy: 0, state: 'fly',
+      tx: 0, ty: 0, rt: 0, restLen: M.rand(8, 20), seed: M.rand(0, 100), color: M.pick(P.butterflies),
+      phase: M.rand(0, TAU), open: 0.5, age: 0,
+    };
+    const f = pickFlower(b, false);
+    if (!f) return;
+    b.tx = f.x; b.ty = f.y;
+    bf.push(b);
+  }
+
+  function updateButterflies(dt) {
+    const w = M.world, v = M.view;
+    fl = flowersNow();
+    const day = w.evening < 0.5;
+    const maxN = Math.min(3, Math.ceil(fl.length / 2));
+    if (day && fl.length && bf.length < maxN) {
+      if (spawnT == null) spawnT = M.rand(6, 14);
+    }
+    if (spawnT != null) {
+      spawnT -= dt;
+      if (spawnT <= 0) {
+        spawnT = null;
+        if (day && bf.length < maxN) spawnButterfly();
+      }
+    }
+    for (let i = bf.length - 1; i >= 0; i--) {
+      const b = bf[i];
+      b.age += dt;
+      if (!day && b.state !== 'leave') startLeave(b);
+      if (b.state === 'rest') {
+        const f = fl.find(q => M.dist(q.x, q.y, b.tx, b.ty) < 14);
+        b.rt += dt;
+        b.x = M.approach(b.x, b.tx, 3, dt); b.y = M.approach(b.y, b.ty - 2, 3, dt);
+        if (!f || f.open < 0.25) startLeave(b);
+        else if (b.rt >= b.restLen) {
+          const n = pickFlower(b, true);
+          if (n) { b.state = 'fly'; b.tx = n.x; b.ty = n.y; b.vy = -20; } else startLeave(b);
+        }
+      } else {
+        if (b.state === 'fly') {
+          const f = fl.find(q => M.dist(q.x, q.y, b.tx, b.ty) < 14);
+          if (!f) startLeave(b); else { b.tx = f.x; b.ty = f.y; }
+        }
+        const dx = b.tx - b.x, dy = b.ty - b.y, d = Math.max(0.001, Math.hypot(dx, dy));
+        const ux = dx / d, uy = dy / d;
+        const sp = b.state === 'leave' ? 55 : Math.min(70, 12 + d * 0.7);
+        const k = Math.min(1, d / 150);
+        const wob = M.noise(w.t * 0.35, b.seed) * 38 * k;
+        const bob = M.noise(w.t * 0.5, b.seed + 3) * 16 * k;
+        const dvx = ux * sp - uy * wob, dvy = uy * sp + ux * wob + bob;
+        b.vx = M.approach(b.vx, dvx, 1.6, dt); b.vy = M.approach(b.vy, dvy, 1.6, dt);
+        b.x += b.vx * dt; b.y += b.vy * dt;
+        b.phase += dt * TAU * 1.7;
+        if (b.state === 'fly' && d < 6) {
+          b.state = 'rest'; b.rt = 0; b.restLen = M.rand(8, 20); b.phase = 0;
+          M.sound('butterfly', { x: b.x, vol: 0.4 });
+        }
+        if (b.state === 'leave' && b.age > 1 &&
+          (b.x < v.x0 - 60 || b.x > v.x1 + 60 || b.y < v.y0 - 60)) { bf.splice(i, 1); continue; }
+      }
+      const tgt = b.state === 'rest'
+        ? 0.15 + 0.85 * (0.5 - 0.5 * Math.cos(TAU * b.rt / 3))
+        : 0.55 + 0.4 * Math.sin(b.phase);
+      b.open = M.approach(b.open, tgt, b.state === 'rest' ? 3 : 8, dt);
+    }
+  }
+
+  function updateFireflies(dt) {
+    const w = M.world;
+    ffAlpha = M.smoothstep(0.4, 0.75, w.night);
+    if (ffAlpha <= 0.001) return;
+    for (const f of ff) {
+      // anchor drifts toward goal slowly
+      const dx = f.gx - f.ax, dy = f.gy - f.ay, d = Math.hypot(dx, dy);
+      if (d > 0.5) {
+        const step = Math.min(d, 45 * dt * (Math.min(1, d / 80) + 0.1));
+        f.ax += dx / d * step; f.ay += dy / d * step;
+      }
+      f.x = f.ax + M.noise(w.t * 0.07, f.seed) * 90;
+      f.y = M.clamp(f.ay + M.noise(w.t * 0.06, f.seed + 5) * 50, 450, 950);
+      if (f.swellT > 0) f.swellT -= dt;
+      f.swell = M.approach(f.swell, f.swellT > 0 ? 1 : 0, 1.2, dt);
+    }
+  }
+
+
+  /* ---------------- caterpillar -> cocoon -> butterfly ---------------- */
+  const CLIMB_T = 6, NIBBLE_T = 44, CURL_T = 3, COCOON_T = 35, EMERGE_T = 2, REST_T = 3, WIG_T = 1.5;
+  const STEM_P = 0.55;
+  const bfCol = f => (f && typeof f.color === 'string' && f.color.charAt(0) === '#') ? f.color : P.flowers[0];
+  const baseOf = f => ({ bx: f.bx != null ? f.bx : f.x, by: f.by != null ? f.by : f.y + 120 });
+
+  function findFlower(c) {
+    if (c.hasId) { for (const f of fl) if (f.id === c.fid) return f; return null; }
+    let best = null, bd = 30;
+    for (const f of fl) { const b = baseOf(f), d = M.dist(b.bx, b.by, c.bx, c.by); if (d < bd) { bd = d; best = f; } }
+    return best;
+  }
+
+  function spawnCaterpillar() {
+    const open = fl.filter(f => f.open == null || f.open > 0.5);
+    const f = M.pick(open.length ? open : fl);
+    const b = baseOf(f);
+    cr = {
+      st: 'climb', t: 0, hasId: f.id != null, fid: f.id, bx: b.bx, by: b.by, x: f.x, y: f.y,
+      wing: M.mix(bfCol(f), P.cream, 0.25), p: 0, wave: 0, hd: 0, hdT: 0, miss: 0,
+      wig: -1, wigAmp: 1, munchT: 8, nib: 0, cocT: COCOON_T, sw: M.rand(0, TAU),
+      ka: 0, ca: 0, ba: 0, open: 0.14, hx: b.bx, hy: b.by, ax: b.bx, ay: b.by, cx: b.bx, cy: b.by,
+      ld: 4, ls: 8, lt: 0, p0: 0, dir: 1, gx: b.bx, gy: b.by, ground: false, mv: 1,
+    };
+  }
+
+  function crStartLeave(c, slow) {
+    c.st = 'leave'; c.lt = 0; c.p0 = c.p; c.ld = slow ? 7 : 3.5; c.ls = slow ? 11 : 7; c.ground = false;
+    const v = M.view;
+    c.dir = M.chance(0.5) ? 1 : -1;
+    if (c.bx + c.dir * 140 > v.x1 - 40 || c.bx + c.dir * 140 < v.x0 + 40) c.dir = -c.dir;
+  }
+
+  function crStartEmerge(c) {
+    c.st = 'emerge'; c.t = 0; c.ba = 0;
+    M.sound('emerge', { x: c.ax });
+  }
+
+  function crJoin(c) {
+    const b = {
+      x: c.bfx, y: c.bfy, vx: 0, vy: -12, state: 'fly', tx: 0, ty: 0, rt: 0, restLen: M.rand(8, 20),
+      seed: M.rand(0, 100), color: c.wing, phase: 0, open: c.open, age: 0,
+    };
+    const f = M.world.evening < 0.5 ? pickFlower(b, false) : null;
+    if (f) { b.tx = f.x; b.ty = f.y; } else startLeave(b);
+    bf.push(b);
+  }
+
+  function crWiggle(c, amp) {
+    if (c.wig >= 0) return;          // already wiggling: do not restart
+    c.wig = 0; c.wigAmp = amp;
+  }
+
+  function updateCr(dt) {
+    const w = M.world;
+    if (!cr) {
+      if (fl.length && w.evening < 0.3 && !w.asleep) {
+        if (crSpawn == null) crSpawn = crFirstDone ? M.rand(70, 140) : 40;
+        crSpawn -= dt;
+        if (crSpawn <= 0) { crSpawn = null; crFirstDone = true; spawnCaterpillar(); }
+      }
+      return;
+    }
+    const c = cr;
+    const f = findFlower(c);
+    if (f) {
+      const b = baseOf(f);
+      c.bx = b.bx; c.by = b.by; c.x = f.x; c.y = f.y; c.miss = 0;
+      if (c.st === 'climb' || c.st === 'nibble') c.wing = M.mix(bfCol(f), P.cream, 0.25);
+    } else c.miss += dt;
+    if (c.wig >= 0) { c.wig += dt; if (c.wig >= WIG_T) c.wig = -1; }
+
+    if (!w.asleep) {
+      c.sw += dt * TAU / 5;
+      const gone = c.miss > 0.4;
+      // reactions to the flower vanishing / evening
+      if (gone && (c.st === 'climb' || c.st === 'nibble')) crStartLeave(c, false);
+      else if (gone && (c.st === 'curl' || c.st === 'cocoon')) crStartEmerge(c);
+      else if (w.evening >= 0.3 && (c.st === 'climb' || c.st === 'nibble')) crStartLeave(c, true);
+
+      if (c.st === 'climb') {
+        c.t += dt; c.mv = 1;
+        c.p = STEM_P * M.ease.inOut(c.t / CLIMB_T);
+        if (c.t >= CLIMB_T) { c.st = 'nibble'; c.t = 0; c.p = STEM_P; }
+      } else if (c.st === 'nibble') {
+        c.t += dt; c.mv = 0.12;
+        c.munchT -= dt;
+        if (c.munchT <= 0) { c.munchT = M.rand(12, 18); M.sound('munch', { x: c.hx, vol: 0.3 }); }
+        if (c.t >= NIBBLE_T) { c.st = 'curl'; c.t = 0; M.sound('cocoon', { x: c.hx }); }
+      } else if (c.st === 'curl') {
+        c.t += dt; c.mv = 0.25;
+        if (c.t >= CURL_T) { c.st = 'cocoon'; c.t = 0; }
+      } else if (c.st === 'cocoon') {
+        if (w.evening < 0.3) { c.cocT -= dt; if (c.cocT <= 0) crStartEmerge(c); }
+      } else if (c.st === 'emerge') {
+        c.t += dt;
+        if (c.t >= EMERGE_T) { c.st = 'rest'; c.t = 0; }
+      } else if (c.st === 'rest') {
+        c.t += dt;
+        if (c.t >= REST_T) { crJoin(c); cr = null; crSpawn = M.rand(70, 140); return; }
+      } else if (c.st === 'leave') {
+        c.lt += dt; c.mv = 0.8;
+        if (c.lt >= c.ld + c.ls) { cr = null; crSpawn = M.rand(70, 140); return; }
+      }
+    }
+
+    // ---- derived positions & fades (also when asleep, so nothing pops) ----
+    const wk = c.st;
+    const slowRate = 1.4;
+    c.nib = M.approach(c.nib, wk === 'nibble' ? 1 : 0, 1.2, dt);
+    if (!w.asleep) c.wave += dt * TAU / 3.2 * (c.mv || 0);
+    const ux = c.x - c.bx, uy = c.y - c.by;
+    let tx = ux, ty = uy;
+    if (wk === 'leave') {
+      if (c.lt < c.ld) {
+        const k = M.ease.inOut(c.lt / c.ld), p = c.p0 * (1 - k);
+        c.hx = c.bx + ux * p; c.hy = c.by + uy * p; c.gx = c.bx; c.gy = c.by;
+        tx = -ux; ty = -uy;
+        if (c.p0 < 0.02) { tx = c.dir; ty = 0; }
+        c.ka = M.approach(c.ka, 1, slowRate, dt);
+      } else {
+        c.ground = true;
+        const s = M.clamp((c.lt - c.ld) / c.ls);
+        c.hx = c.gx + c.dir * 150 * M.ease.inOut(s); c.hy = c.gy;
+        tx = c.dir; ty = 0;
+        c.ka = 1 - M.smoothstep(0.5, 1, s);
+      }
+      c.ca = M.approach(c.ca, 0, slowRate, dt);
+    } else {
+      const p = (wk === 'climb' || wk === 'nibble') ? c.p : STEM_P;
+      c.hx = c.bx + ux * p; c.hy = c.by + uy * p;
+      const tk = wk === 'curl' ? M.smoothstep(0.35, 0.9, c.t / CURL_T) : 0;
+      c.ka = M.approach(c.ka, (wk === 'climb' || wk === 'nibble') ? 1 : (wk === 'curl' ? 1 - tk : 0), 1.3, dt);
+      const grow = wk === 'curl' ? tk : (wk === 'cocoon' ? 1 : (wk === 'emerge' ? 1 : 0));
+      c.ca = M.approach(c.ca, wk === 'emerge' || wk === 'rest' ? 0 : grow, wk === 'emerge' ? 1.1 : 1.3, dt);
+    }
+    // heading, smooth turn along the shortest way
+    if (Math.hypot(tx, ty) > 1) c.hdT = Math.atan2(tx, -ty);
+    let dh = c.hdT - c.hd;
+    while (dh > Math.PI) dh -= TAU;
+    while (dh < -Math.PI) dh += TAU;
+    c.hd += dh * (1 - Math.exp(-2 * dt));
+    if (c.st === 'climb' && c.t < 0.05) c.hd = c.hdT;
+
+    // cocoon hang point (stem point) + sway
+    const apx = c.bx + ux * STEM_P, apy = c.by + uy * STEM_P;
+    c.ax = apx; c.ay = apy;
+    const wigK = c.wig >= 0 ? c.wig / WIG_T : 0;
+    const wigA = c.wig >= 0 ? Math.sin(Math.PI * wigK) * Math.sin(TAU * wigK) * 0.16 * c.wigAmp : 0;
+    c.sa = Math.sin(c.sw) * 0.06 + wigA;
+    const grow = 0.6 + 0.4 * M.ease.out(M.clamp(c.ca * 1.0));
+    c.csc = 1.15 * (c.st === 'curl' ? grow : 1);
+    const L = 12 + 24 * c.csc;
+    c.cx = apx - L * Math.sin(c.sa); c.cy = apy + L * Math.cos(c.sa);
+
+    // emerging butterfly
+    if (wk === 'emerge' || wk === 'rest') {
+      const tt = (wk === 'emerge' ? c.t : EMERGE_T + c.t), k = M.ease.inOut(tt / (EMERGE_T + REST_T));
+      c.bfx = M.lerp(c.cx, apx + 16, k); c.bfy = M.lerp(c.cy, apy - 4, k);
+      c.ba = M.approach(c.ba, 1, 1.8, dt);
+      const tgt = wk === 'emerge' ? 0.95 : 0.15 + 0.85 * (0.5 - 0.5 * Math.cos(TAU * c.t / 3 + Math.PI));
+      c.open = M.approach(c.open, tgt, wk === 'emerge' ? 1.3 : 2.5, dt);
+    } else { c.bfx = c.cx; c.bfy = c.cy; }
+  }
+
+  const CAT_R = [13, 12, 12.5, 12, 10.5, 8.5];
+  function drawCaterpillar(g, c) {
+    if (c.ka < 0.01) return;
+    const t = M.world.t;
+    const base = M.mix(P.leaf, P.grassLight, 0.45);
+    const edge = M.rgba(P.leafDark, 0.38);
+    if (c.ground) ell(g, c.hx - c.dir * 40, c.hy + 11, 52, 6, 'rgba(93,84,75,0.12)');
+    g.save(); g.globalAlpha = c.ka; g.translate(c.hx, c.hy); g.rotate(c.hd); g.scale(1.1, 1.1);
+    const wk = c.wig >= 0 ? c.wig / WIG_T : 0;
+    const env = c.wig >= 0 ? Math.sin(Math.PI * wk) * c.wigAmp : 0;
+    const cu = c.st === 'curl' ? M.ease.inOut(c.t / CURL_T) : 0;
+    const pts = []; let y = 0;
+    for (let i = 0; i < 6; i++) {
+      if (i > 0) y += 14.5 * (1 + 0.12 * Math.sin(c.wave - i * 0.8)) * (1 - 0.55 * cu);
+      let lx = 1.8 * Math.sin(c.wave * 0.5 - i * 0.8) + env * 5 * Math.sin(TAU * wk - i * 0.9);
+      let ly = y;
+      if (i < 2) ly += Math.sin(t * TAU / 3.2) * 2.4 * c.nib * (i === 0 ? 1 : 0.5);
+      pts.push([lx, ly]);
+    }
+    for (let i = 5; i >= 0; i--) {
+      const [x, yy] = pts[i], r = CAT_R[i];
+      circ(g, x, yy, r + 1.2, edge);
+      circ(g, x, yy, r, i === 0 ? M.mix(base, P.cream, 0.14) : base);
+      circ(g, x - 3, yy - 4, r * 0.45, M.rgba(P.cream, 0.16));
+    }
+    // face
+    const [hx, hy] = pts[0];
+    circ(g, hx - 8.5, hy + 3, 2.8, M.rgba(P.flowers[0], 0.3));
+    circ(g, hx + 8.5, hy + 3, 2.8, M.rgba(P.flowers[0], 0.3));
+    circ(g, hx - 4.5, hy - 1.5, 1.8, P.ink);
+    circ(g, hx + 4.5, hy - 1.5, 1.8, P.ink);
+    g.beginPath(); g.arc(hx, hy + 1.5, 4.2, 0.25 * Math.PI, 0.75 * Math.PI);
+    g.strokeStyle = M.rgba(P.ink, 0.6); g.lineWidth = 1.3; g.lineCap = 'round'; g.stroke();
+    // antennae
+    const asw = Math.sin(t * TAU / 4) * 1.5;
+    g.strokeStyle = M.rgba(P.ink, 0.4); g.lineWidth = 1.2;
+    for (const s of [-1, 1]) {
+      g.beginPath(); g.moveTo(hx + s * 4, hy - 11);
+      g.quadraticCurveTo(hx + s * 7 + asw, hy - 17, hx + s * 9 + asw, hy - 22); g.stroke();
+      circ(g, hx + s * 9 + asw, hy - 22.5, 1.7, M.rgba(P.ink, 0.45));
+    }
+    g.restore();
+  }
+
+  function drawCocoon(g, c) {
+    if (c.ca < 0.01) return;
+    const sc = c.csc, em = c.st === 'emerge' ? M.ease.inOut(c.t / EMERGE_T) : (c.st === 'rest' ? 1 : 0);
+    g.save(); g.globalAlpha = c.ca; g.translate(c.ax, c.ay); g.rotate(c.sa);
+    g.beginPath(); g.moveTo(0, 0); g.lineTo(0, 12 + 4 * sc);
+    g.strokeStyle = M.rgba(M.mix(P.cream, P.soil, 0.35), 0.8); g.lineWidth = 1.8; g.lineCap = 'round'; g.stroke();
+    const cy = 12 + 24 * sc, rx = 14 * sc * (1 + 0.12 * em), ry = 24 * sc;
+    const body = M.mix(P.cream, P.soil, 0.22), shade = M.mix(P.cream, P.soil, 0.42);
+    ell(g, 0, cy, rx + 1.2, ry + 1.2, M.rgba(shade, 0.5));
+    ell(g, 0, cy, rx, ry, body);
+    ell(g, 2, cy + ry * 0.3, rx * 0.8, ry * 0.65, M.rgba(shade, 0.3));
+    ell(g, -rx * 0.3, cy - ry * 0.3, rx * 0.35, ry * 0.4, M.rgba(P.cream, 0.5));
+    g.strokeStyle = M.rgba(shade, 0.22); g.lineWidth = 1.2;
+    g.beginPath(); g.ellipse(0, cy - ry * 0.15, rx * 0.98, ry * 0.22, 0, 0.15 * Math.PI, 0.85 * Math.PI); g.stroke();
+    g.beginPath(); g.ellipse(0, cy + ry * 0.35, rx * 0.9, ry * 0.2, 0, 0.15 * Math.PI, 0.85 * Math.PI); g.stroke();
+    if (em > 0.02) ell(g, 0, cy + ry * 0.45, 6 * em * sc, 12 * em * sc, M.rgba(M.mix(P.ink, P.soil, 0.5), 0.3 * em));
+    g.restore();
+  }
+
+  function drawEmerging(g, c) {
+    if (c.st !== 'emerge' && c.st !== 'rest') return;
+    g.save(); g.globalAlpha = M.clamp(c.ba);
+    drawButterfly(g, { x: c.bfx, y: c.bfy, vx: 0, open: c.open, color: c.wing });
+    g.restore();
+  }
+
+  function tapCritter(x, y) {
+    const c = cr;
+    if (!c) return false;
+    const w = M.world, quiet = w.asleep;
+    const back = { x: c.hx - Math.sin(c.hd) * 35, y: c.hy + Math.cos(c.hd) * 35 };
+    if ((c.st === 'climb' || c.st === 'nibble' || (c.st === 'curl' && c.ka > 0.4)) && c.ka > 0.3) {
+      if (M.dist(x, y, c.hx, c.hy) < 42 || M.dist(x, y, back.x, back.y) < 42) {
+        crWiggle(c, quiet ? 0.25 : 1);
+        if (!quiet) M.sound('munch', { x: c.hx });
+        return true;
+      }
+      return false;
+    }
+    if ((c.st === 'cocoon' || c.st === 'curl') && c.ca > 0.3) {
+      if (M.dist(x, y, c.cx, c.cy) < 46 || M.dist(x, y, c.ax, c.ay + 14) < 36) {
+        crWiggle(c, quiet ? 0.25 : 1);
+        if (!quiet) {
+          M.sound('cocoon', { x: c.cx });
+          if (c.st === 'cocoon' && w.evening < 0.3) {
+            c.cocT -= 8;
+            if (c.cocT <= 0) crStartEmerge(c);
+          }
+        }
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function update(dt) {
+    updateHedgehog(dt); updateLadybug(dt); updateSnail(dt);
+    updateButterflies(dt); updateCr(dt); updateFireflies(dt);
+  }
+
+  /* ---------------- drawing: hedgehog + bush ---------------- */
+  const SPINE = M.mix(P.bark, P.soilDark, 0.4);
+  const BODY = M.mix(P.bark, P.soil, 0.45);
+  const FACE = M.mix(P.cream, P.soil, 0.3);
+
+  function drawHedgehogAwake(g, x, y, p, t) {
+    g.save(); g.translate(x, y);
+    ell(g, 4, 1, 52, 7, 'rgba(93,84,75,0.13)');
+    // soft scalloped spine silhouette along the back
+    for (let i = 0; i < 9; i++) {
+      const a = Math.PI + i * (Math.PI * 0.82 / 8);
+      circ(g, 40 * Math.cos(a) - 2, -24 + 26 * Math.sin(a), 12, SPINE);
+    }
+    ell(g, 0, -22, 40, 25, BODY);
+    ell(g, -4, -30, 28, 14, M.rgba(P.cream, 0.1));
+    // feet
+    ell(g, -16, -3, 9, 5, FACE); ell(g, 18, -3, 9, 5, FACE);
+    // face (snout points right)
+    const sniff = hh.st === 'sniff' ? Math.sin(t * TAU / 3) : 0;
+    ell(g, 34, -17, 19, 14, FACE);
+    ell(g, 27, -33, 6, 5, FACE);                 // ear
+    circ(g, 39, -23, 2.4, P.ink);                // eye
+    circ(g, 52 + sniff * 1.5, -16 + sniff * 2, 3.6, P.ink);   // nose
+    g.restore();
+  }
+
+  function drawHedgehogCurled(g, x, y, a, t) {
+    const br = 1 + 0.035 * Math.sin(t * TAU / 5);
+    g.save(); g.globalAlpha = a; g.translate(x, y); g.scale(br, br);
+    ell(g, 0, 1, 38, 6, 'rgba(93,84,75,0.13)');
+    for (let i = 0; i < 11; i++) {
+      const an = i * TAU / 11;
+      circ(g, 24 * Math.cos(an), -26 + 24 * Math.sin(an), 11, SPINE);
+    }
+    circ(g, 0, -26, 26, BODY);
+    ell(g, 12, -12, 11, 7, FACE);                // tucked face
+    g.beginPath(); g.arc(13, -15, 2.6, 0.2, Math.PI - 0.2); g.strokeStyle = M.rgba(P.ink, 0.6); g.lineWidth = 1.5; g.stroke();
+    g.restore();
+  }
+
+  const bushCircles = [
+    [-48, -26, 38], [48, -26, 38], [0, -48, 46], [-22, -14, 40], [26, -12, 40], [0, -24, 40],
+  ];
+  const berries = [[-38, -36], [22, -62], [50, -20], [-8, -22], [-56, -14]];
+
+  function drawBush(g, t) {
+    const env = hh.rustle < 3 ? Math.pow(1 - hh.rustle / 3, 1.5) * Math.min(1, hh.rustle / 0.12 + 0.3) : 0;
+    ell(g, BUSH.x, BUSH.y + 4, 100, 12, 'rgba(93,84,75,0.14)');
+    const dark = P.leafDark, mid = P.leaf, light = M.mix(P.leaf, P.grassLight, 0.5);
+    for (let pass = 0; pass < 3; pass++) {
+      bushCircles.forEach((c, i) => {
+        const ox = Math.sin(hh.rustle * TAU / 3 + i * 1.3) * 5 * env;
+        const oy = Math.sin(hh.rustle * TAU / 3 + i * 0.9 + 1) * 2 * env;
+        const sh = pass === 0 ? 0 : pass === 1 ? -4 : -9;
+        const r = c[2] - (pass === 0 ? 0 : pass === 1 ? 4 : 14);
+        if (r <= 0) return;
+        circ(g, BUSH.x + c[0] + ox, BUSH.y + c[1] + oy + sh, r, pass === 0 ? dark : pass === 1 ? mid : M.rgba(light, 0.55));
+      });
+    }
+    const bc = M.mix(P.flowers[6], P.bark, 0.25);
+    berries.forEach((b, i) => {
+      const ox = Math.sin(hh.rustle * TAU / 3 + i) * 4 * env;
+      circ(g, BUSH.x + b[0] + ox, BUSH.y + b[1], 5.5, bc);
+      circ(g, BUSH.x + b[0] + ox - 1.5, BUSH.y + b[1] - 1.5, 1.8, M.rgba(P.cream, 0.5));
+    });
+  }
+
+  function drawBushLayer(g) {
+    const t = M.world.t;
+    const peekX = BUSH.x + 125, hideX = BUSH.x + 15, baseY = BUSH.y + 5;
+    if (hh.p > 0.001 || hh.st !== 'hidden') {
+      drawHedgehogAwake(g, M.lerp(hideX, peekX, hh.p), baseY, hh.p, hh.t);
+    }
+    const sleepA = hh.sleep * (1 - hh.p);
+    if (sleepA > 0.01) drawHedgehogCurled(g, BUSH.x + 98, baseY, sleepA, t);
+    drawBush(g, t);
+  }
+
+  /* ---------------- drawing: ladybug ---------------- */
+  function ladybugPos() {
+    const dx = Math.sin(lb.phase) * 46;
+    const k = 1 - Math.pow(dx / STONE.rx, 2);
+    return { x: STONE.x + dx, y: STONE.y - 8 - 8 * k };
+  }
+  function liftAmount() {
+    if (lb.tapT < 0) return { lift: 0, open: 0 };
+    const t = lb.tapT;
+    return {
+      lift: 24 * Math.sin(Math.PI * M.clamp(t / 2)),
+      open: M.smoothstep(0, 0.5, t) * (1 - M.smoothstep(1.5, 2, t)),
+    };
+  }
+
+  function drawLadybugLayer(g) {
+    // stone
+    ell(g, STONE.x + 4, STONE.y + 18, STONE.rx + 10, 12, 'rgba(93,84,75,0.13)');
+    ell(g, STONE.x, STONE.y + 6, STONE.rx, STONE.ry, M.mix('#b9b4a6', P.soilDark, 0.2));
+    ell(g, STONE.x, STONE.y - 2, STONE.rx - 3, STONE.ry - 2, '#c9c4b6');
+    ell(g, STONE.x - 12, STONE.y - 8, STONE.rx - 30, STONE.ry - 12, M.rgba(P.cream, 0.28));
+    const pos = ladybugPos(), la = liftAmount();
+    ell(g, pos.x, pos.y + 8, 22 - la.lift * 0.3, 6, 'rgba(93,84,75,' + (0.14 * (1 - la.lift / 40)) + ')');
+    const coral = P.flowers[6], open = la.open;
+    const flutter = open > 0.05 ? Math.sin(M.world.t * TAU * 1.5) * 0.05 * open : 0;
+    g.save();
+    g.translate(pos.x, pos.y - la.lift);
+    g.rotate(lb.ang); g.scale(1, 0.82);
+    g.scale(lb.ang > 1.57 ? 1 : 1, 1);
+    // abdomen
+    ell(g, -4, 0, 20, 15, M.mix(P.ink, coral, 0.55));
+    for (const s of [-1, 1]) {
+      if (open > 0.02) ell(g, -12, s * (10 * open + 4), 19, 6, M.rgba(P.cream, 0.5 * open), s * open * 0.3);
+    }
+    for (const s of [-1, 1]) {
+      g.save(); g.translate(8, 0); g.rotate(-s * (open + flutter) * 0.8);
+      ell(g, -12, s * 8, 19, 10.5, coral);
+      circ(g, -9, s * 8, 3.6, M.mix(P.ink, coral, 0.35));
+      circ(g, -22, s * 7, 3, M.mix(P.ink, coral, 0.35));
+      g.restore();
+    }
+    g.beginPath(); g.moveTo(7, 0); g.lineTo(-22, 0); g.strokeStyle = M.rgba(P.ink, 0.22 * (1 - open)); g.lineWidth = 1.5; g.stroke();
+    circ(g, 22, 0, 8, M.rgba(P.ink, 0.9));
+    circ(g, 25, -3, 1.5, M.rgba(P.cream, 0.6)); circ(g, 25, 3, 1.5, M.rgba(P.cream, 0.6));
+    g.restore();
+  }
+
+  /* ---------------- drawing: snail ---------------- */
+  function drawSnailLayer(g) {
+    const t = M.world.t, r = sn.ret;
+    const body = M.mix(P.cream, P.soil, 0.35);
+    const shellC = M.mix(P.flowers[3], P.soil, 0.25);
+    g.save(); g.translate(sn.x, C.layout.snailPathY); g.scale(sn.face, 1);
+    ell(g, 0, 2, 50, 6, 'rgba(93,84,75,0.13)');
+    // foot
+    ell(g, 2 - 14 * r, -8, 42 - 16 * r, 9, body);
+    // head
+    const hx = M.lerp(32, -6, r), hy = M.lerp(-16, -9, r), hr = 11 - 3 * r;
+    circ(g, hx, hy, hr, body);
+    ell(g, M.lerp(26, -4, r), -13, 12 * (1 - 0.5 * r), 10, body);
+    // eye stalks
+    if (r < 0.97) {
+      const len = 22 * (1 - r);
+      for (const s of [0, 1]) {
+        const bx = hx + 1 + s * 6, by = hy - 6;
+        const sw = Math.sin(t * TAU / 4 + s * 1.4) * 2;
+        const tx = bx + 3 + s * 2 + sw, ty = by - len;
+        g.beginPath(); g.moveTo(bx, by); g.lineTo(tx, ty);
+        g.strokeStyle = body; g.lineWidth = 3.2; g.lineCap = 'round'; g.stroke();
+        circ(g, tx, ty, 4, body);
+        circ(g, tx + 1, ty - 0.5, 1.8, P.ink);
+      }
+      // tiny smile
+      g.beginPath(); g.arc(hx + 6, hy + 2, 3, 0.2, 1.5); g.strokeStyle = M.rgba(P.ink, 0.35 * (1 - r)); g.lineWidth = 1.2; g.stroke();
+    }
+    // shell
+    const sx = -10, sy = -26;
+    circ(g, sx, sy, 27, shellC);
+    circ(g, sx - 6, sy - 8, 14, M.rgba(P.cream, 0.18));
+    g.beginPath();
+    for (let a = 0; a <= 3 * Math.PI; a += 0.15) {
+      const rr = 3 + 20 * a / (3 * Math.PI);
+      const px = sx + rr * Math.cos(a), py = sy + rr * Math.sin(a);
+      if (a === 0) g.moveTo(px, py); else g.lineTo(px, py);
+    }
+    g.strokeStyle = M.rgba(P.soilDark, 0.28); g.lineWidth = 3; g.lineCap = 'round'; g.lineJoin = 'round'; g.stroke();
+    if (r > 0.9 && M.world.night > 0.5) {   // sleepy: small closed-eye hint is skipped; shell stays still
+      circ(g, sx, sy, 0.01, shellC);
+    }
+    g.restore();
+  }
+
+  /* ---------------- drawing: butterflies ---------------- */
+  function drawButterfly(g, b) {
+    const wingA = b.color, wingB = M.mix(b.color, P.cream, 0.45);
+    const w = 0.14 + 0.86 * M.clamp(b.open);
+    g.save(); g.translate(b.x, b.y);
+    g.rotate(M.clamp(b.vx * 0.004, -0.25, 0.25)); g.scale(1.4, 1.4);
+    for (const s of [-1, 1]) {
+      g.save(); g.scale(s * w, 1);
+      ell(g, 11, -8, 11, 13, wingA, -0.5);
+      ell(g, 8, 8, 8, 10, wingA, 0.4);
+      circ(g, 12, -9, 3.5, M.rgba(wingB, 0.8));
+      circ(g, 8, 9, 2.6, M.rgba(wingB, 0.8));
+      g.restore();
+    }
+    ell(g, 0, 0, 2.6, 10, M.mix(P.ink, b.color, 0.45));
+    circ(g, 0, -11, 2.6, M.mix(P.ink, b.color, 0.35));
+    g.strokeStyle = M.rgba(P.ink, 0.45); g.lineWidth = 0.9; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(-0.8, -13); g.quadraticCurveTo(-3, -18, -5, -19);
+    g.moveTo(0.8, -13); g.quadraticCurveTo(3, -18, 5, -19); g.stroke();
+    g.restore();
+  }
+
+  /* ---------------- drawing: fireflies ---------------- */
+  function drawFireflies(g) {
+    if (ffAlpha <= 0.002) return;
+    const t = M.world.t;
+    for (const f of ff) {
+      const br = 0.7 + 0.3 * Math.sin(TAU * t / f.period + f.ph);   // 0.4 .. 1.0
+      const a = ffAlpha * br;
+      const R = 26 * (1 + 0.5 * f.swell);
+      const gr = g.createRadialGradient(f.x, f.y, 0, f.x, f.y, R);
+      gr.addColorStop(0, M.rgba(P.firefly, 0.5 * a));
+      gr.addColorStop(0.4, M.rgba(P.firefly, 0.16 * a));
+      gr.addColorStop(1, M.rgba(P.firefly, 0));
+      g.fillStyle = gr;
+      g.beginPath(); g.arc(f.x, f.y, R, 0, TAU); g.fill();
+      circ(g, f.x, f.y, 3.6 + 0.8 * f.swell, M.rgba(P.firefly, 0.9 * a));
+    }
+  }
+
+  /* ---------------- taps ---------------- */
+  function tap(x, y) {
+    const w = M.world;
+    // fireflies
+    if (ffAlpha > 0.3) {
+      let best = null, bd = 60;
+      for (const f of ff) { const d = M.dist(x, y, f.x, f.y); if (d < bd) { bd = d; best = f; } }
+      if (best) {
+        best.gx = x; best.gy = M.clamp(y, 450, 950); best.swellT = 6;
+        M.sound('firefly', { x: best.x });
+        return true;
+      }
+    }
+    // butterflies
+    for (const b of bf) {
+      if (b.state === 'leave' || M.dist(x, y, b.x, b.y) > 45) continue;
+      if (b.state === 'rest' && !w.asleep) {
+        const n = pickFlower(b, true);
+        if (n) { b.state = 'fly'; b.tx = n.x; b.ty = n.y; b.vy = -25; } else startLeave(b);
+        M.sound('butterfly', { x: b.x });
+      }
+      return true;
+    }
+    // caterpillar / cocoon
+    if (tapCritter(x, y)) return true;
+    // ladybug
+    const lp = ladybugPos(), la = liftAmount();
+    if (M.dist(x, y, lp.x, lp.y - la.lift) < 45) {
+      if (lb.sleep < 0.5 && lb.tapT < 0) {
+        lb.tapT = 0;
+        M.sound('butterfly', { x: lp.x, pitch: -2 });
+      }
+      return true;
+    }
+    // snail
+    if (M.dist(x, y, sn.x - 8 * sn.dir, C.layout.snailPathY - 20) < 50) {
+      if (w.night < 0.5 && sn.tapT <= 0 && sn.ret < 0.5) {
+        sn.tapT = 3;
+        M.sound('snail', { x: sn.x });
+      }
+      return true;
+    }
+    // bush
+    if (M.dist(x, y, BUSH.x, BUSH.y - 45) < 100) {
+      if (hh.st !== 'hidden') return true;
+      if (hh.rustle >= 3) hh.rustle = 0;
+      if (w.night < 0.5) { hh.st = 'out'; hh.t = 0; }
+      return true;
+    }
+    return false;
+  }
+
+  function draw(g, _M, layer) {
+    if (layer === 25) drawBushLayer(g);
+    else if (layer === 46) drawLadybugLayer(g);
+    else if (layer === 62) { if (cr) { drawCocoon(g, cr); drawCaterpillar(g, cr); } }
+    else if (layer === 65) drawSnailLayer(g);
+    else if (layer === 80) { for (const b of bf) drawButterfly(g, b); if (cr) drawEmerging(g, cr); }
+    else if (layer === 95) drawFireflies(g);
+  }
+
+  M.register({ name: 'critters', layers: [25, 46, 62, 65, 80, 95], init, update, draw, tap });
+})();
+
+</script>
+<script>/* js/parent.js */
+/* Тихая полянка — hidden parent menu. Owned by Opus. */
+(function () {
+  const M = window.Meadow;
+  if (typeof document === 'undefined' || !document.getElementById) return;
+
+  const $ = id => document.getElementById(id);
+  let paused = false;
+
+  function seg(el, options, get, set) {
+    el.innerHTML = '';
+    options.forEach(([label, value]) => {
+      const b = document.createElement('button');
+      b.textContent = label;
+      b.className = get() === value ? 'on' : '';
+      b.onclick = () => { set(value); M.saveSettings(); render(); };
+      el.appendChild(b);
+    });
+  }
+
+  function render() {
+    const s = M.settings;
+    seg($('p-day'), [['10 мин', 10], ['15 мин', 15], ['20 мин', 20], ['30 мин', 30]],
+      () => s.dayMinutes, v => { s.dayMinutes = v; });
+    const soundState = () => (!s.sound ? 'off' : s.volume <= 0.35 ? 'quiet' : 'normal');
+    seg($('p-sound'), [['Выключен', 'off'], ['Тихо', 'quiet'], ['Обычно', 'normal']], soundState, v => {
+      s.sound = v !== 'off';
+      s.volume = v === 'quiet' ? 0.3 : 0.6;
+      if (M.audio && M.audio.setVolume) M.audio.setVolume(s.sound ? s.volume : 0);
+    });
+    const w = M.world;
+    const left = Math.max(0, Math.round((s.dayMinutes * 60 - w.elapsed) / 60));
+    const flowers = (M.state.garden || []).filter(p => p && p.stage >= 4).length;
+    $('p-info').textContent = (w.asleep ? 'Сейчас ночь — полянка спит.' : `До вечера примерно ${left} мин.`) +
+      ` День №${M.state.day || 1}. Распустилось цветов: ${flowers}.`;
+  }
+
+  M.openParentMenu = () => { render(); $('parent').classList.add('open'); paused = true; };
+  const close = () => { $('parent').classList.remove('open'); paused = false; };
+  M.isPaused = () => paused;
+
+  window.addEventListener('DOMContentLoaded', () => {
+    $('p-close').onclick = close;
+    $('parent').addEventListener('pointerdown', e => { if (e.target === $('parent')) close(); });
+    $('p-full').onclick = () => {
+      const el = document.documentElement;
+      const req = el.requestFullscreen || el.webkitRequestFullscreen;
+      try { const p = req && req.call(el); if (p && p.catch) p.catch(() => {}); } catch (e) { /* not allowed here */ }
+      close();
+    };
+    $('p-newday').onclick = () => { M.newDay(); close(); };
+    // Two-step confirm (window.confirm is blocked in some embeds).
+    let armed = 0;
+    const resetBtn = $('p-reset'), resetText = resetBtn.textContent;
+    resetBtn.onclick = () => {
+      if (Date.now() - armed > 4000) {
+        armed = Date.now();
+        resetBtn.textContent = 'Нажмите ещё раз — цветы пропадут';
+        setTimeout(() => { resetBtn.textContent = resetText; }, 4000);
+        return;
+      }
+      armed = 0; resetBtn.textContent = resetText;
+      M.state.garden = [];
+      M.save();
+      M.emit('gardenReset');
+      close();
+    };
+  });
+})();
+
+/* Home-screen hint: on iPhone/iPad, when opened in a browser (not from the home-screen icon). */
+(function () {
+  if (typeof document === 'undefined' || !document.getElementById) return;
+  window.addEventListener('DOMContentLoaded', () => {
+    const el = document.getElementById('install');
+    if (!el) return;
+    const ua = navigator.userAgent || '';
+    const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+    const standalone = navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches) ||
+      (window.matchMedia && matchMedia('(display-mode: fullscreen)').matches);
+    let embedded = false; try { embedded = window.top !== window; } catch (e) { embedded = true; }
+    let seen = false; try { seen = sessionStorage.getItem('polyanka-install-hint') === '1'; } catch (e) { /* ignore */ }
+    if (!ios || standalone || embedded || seen) return;
+    el.classList.add('open');
+    document.getElementById('i-close').onclick = () => {
+      el.classList.remove('open');
+      try { sessionStorage.setItem('polyanka-install-hint', '1'); } catch (e) { /* ignore */ }
+    };
+  });
+})();
+
+</script>
+<script>window.addEventListener('load', () => Meadow.boot());</script>
+<script>if ('serviceWorker' in navigator && location.protocol === 'https:') { window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {})); }</script>
+</body>
+</html>
