@@ -3466,18 +3466,35 @@ Meadow.C = {
     }
   }
 
+  /* Review fix: hit-test what is actually drawn under the finger (rows overlap: a tall front flower
+     used to steal taps meant for the back-row mound behind it, and vice versa).
+     Score: flower head / plant tip 0..1  <  mound 1..2  <  stem 2..3; the lowest score wins. */
   function hitTest(x, y) {
-    let best = -1, bd = 1e9;
+    let best = -1, bs = 1e9;
+    const take = (i, sc) => { if (sc < bs) { bs = sc; best = i; } };
     for (let i = 0; i < N; i++) {
       const s = SPOTS[i], p = plants[i];
-      let half = 75, top = s.y - 60;
-      if (p) {
-        half = Math.max(75, p.sp.R + 25);
-        top = Math.min(top, p.ty - p.sp.R * 1.4 - 20);
+      // mound: generous ellipse, a bit more room below (fingers land low)
+      const md = Math.hypot((x - s.x) / 88, (y - (s.y + 6)) / 46);
+      const empty = !p || p.dead;
+      // an empty bed is what a child aims at to plant: it wins over a neighbour's head near its centre
+      if (md < 1) take(i, empty ? md * 0.8 : 1 + md);
+      if (!p || p.dead || !isFinite(p.hx) || !isFinite(p.hy)) continue;
+      const v = p.vis || 0;
+      if (v >= 2.1) {                               // bud / flower head
+        const r = p.sp.R * 1.05 + 12;              // about the drawn head, not much more
+        const hd = M.dist(x, y, p.hx, p.hy + (p.cyOff || 0)) / r;
+        if (hd < 1) take(i, hd);
+      } else if (v > 0.2 && p.H > 1) {               // sprout / leaves: the tip
+        const td = M.dist(x, y, p.tx, p.ty) / 38;
+        if (td < 1) take(i, td);
       }
-      if (x < s.x - half || x > s.x + half || y < top || y > s.y + 35) continue;
-      const d = Math.abs(x - s.x) + 0.1 * Math.abs(y - s.y);
-      if (d < bd) { bd = d; best = i; }
+      if (p.H > 1) {                                 // stem
+        for (let u = 0.15; u <= 1.001; u += 0.085) {
+          const q = stemPt(p, u), dd = M.dist(x, y, q.x, q.y);
+          if (dd < 26) take(i, 2 + dd / 26);
+        }
+      }
     }
     return best;
   }
