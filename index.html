@@ -79,8 +79,8 @@
     <div class="row">
       <button class="btn primary" id="p-close">Вернуться к игре</button>
       <button class="btn" id="p-full">Во весь экран</button>
-      <button class="btn" id="p-newday">Начать новый день</button>
-      <button class="btn danger" id="p-reset">Начать полянку заново</button>
+      <button class="btn" id="p-newday">Новое утро: цветы отцветут, подарки останутся</button>
+      <button class="btn danger" id="p-reset">Начать всю игру заново</button>
     </div>
     <div class="info" id="p-info"></div>
   </div>
@@ -358,7 +358,8 @@ Meadow.C = {
       e.preventDefault();
       if (M.audio && M.audio.unlock) { try { M.audio.unlock(); } catch (err) { /* ignore */ } }
       const { cx, cy } = local(e);
-      if (cx < 80 && cy < 80) {     // parent corner: hold 3 s
+      const ins = M.view.ins || { l: 0, t: 0 };
+      if (cx < ins.l + 100 && cy < ins.t + 100) {     // parent corner (inside the safe area, past the notch): hold 3 s
         cancelHold();
         holdTimer = setTimeout(() => { holdTimer = null; M.openParentMenu && M.openParentMenu(); }, 3000);
         return;
@@ -416,7 +417,7 @@ Meadow.C = {
     const scale = Math.min(iw / C.W, ih / MIN_VIS_H);
     const ox = ins.l + (iw - C.W * scale) / 2;
     const oy = ins.t + ih - C.H * scale;              // world bottom sits on the safe-area bottom
-    Object.assign(M.view, { scale, ox, oy, x0: -ox / scale, y0: -oy / scale, x1: (w - ox) / scale, y1: (h - oy) / scale });
+    Object.assign(M.view, { ins, scale, ox, oy, x0: -ox / scale, y0: -oy / scale, x1: (w - ox) / scale, y1: (h - oy) / scale });
   }
 
   /* On wide screens the top of the sky is cropped: move clouds, sun and moon down into the visible
@@ -2747,11 +2748,13 @@ Meadow.C = {
       const st = { species: e.species, color: e.color || SP[e.species].colors[0], stage,
                    plantedDay: e.plantedDay || 0, bloomDay: e.bloomDay == null ? null : e.bloomDay };
       if (stage >= 4 && st.bloomDay != null && st.bloomDay <= day - 2) return null;
-      if (e.puffed) st.puffed = true;
+      if (e.puffed || (e.species === 'dandelion' && stage === 4 && st.bloomDay != null && st.bloomDay < day)) st.puffed = true;
       if (stage === 5 && e.species === 'dandelion') return null;
       if (stage >= 4 && e.species !== 'dandelion') {
         st.life = isFinite(+e.life) && +e.life > 30 ? +e.life : M.rand(210, 330) * (e.species === 'magic' ? 2 : 1);
         st.age = isFinite(+e.age) && +e.age >= 0 ? +e.age : 0;
+        // a new morning: yesterday's flowers fade one by one into seed heads, so beds free up again
+        if (stage === 4 && st.bloomDay != null && st.bloomDay < day) st.age = Math.max(st.age, st.life - M.rand(4, 40));
         if (stage === 5) st.dry = isFinite(+e.dry) ? M.clamp(+e.dry, 0, 89) : 0;
       }
       return st;
@@ -3775,15 +3778,26 @@ Meadow.C = {
       rainQ.push({ p, t: dur * 0.6 });
     });
   });
-  M.on('gardenReset', () => {
+  M.on('gardenReset', d => {
     drag = null; dragCand = null;
+    if (d && d.all) {
+      vase.forEach(e => vaseOut.push({ e, a: 1 }));
+      vase = []; M.state.vase = []; M.state.seen = [];
+    }
     plants.forEach((p, i) => { if (p) { p.carry = null; p.dead = true; p.alpha = 1; dying.push(p); plants[i] = null; } });
     fx = fx.filter(f => f.k !== 'seed'); mglow = [];
     rainQ = [];
     M.state.garden = new Array(N).fill(null);
     M.save();
   });
-  M.on('newday', () => { /* flowers reopen smoothly: gn follows M.world.night */ });
+  M.on('newday', () => {   // flowers reopen smoothly (gn follows M.world.night); yesterday's blooms go to seed
+    plants.forEach(p => {
+      if (!p || p.dead || p.stage !== 4 || !p.bloomed || p.carry || p.blowing) return;
+      if (p.species === 'dandelion') { startPuff(p); return; }
+      const st = p.st;
+      if (st.life > 0) st.age = Math.max(+st.age || 0, st.life - M.rand(4, 40));
+    });
+  });
 
   const iconP = { happy: 0, puff: 0, blown: 0, sleepy: 0 };
   M.garden = {
@@ -6154,14 +6168,16 @@ Meadow.C = {
     resetBtn.onclick = () => {
       if (Date.now() - armed > 4000) {
         armed = Date.now();
-        resetBtn.textContent = 'Нажмите ещё раз — цветы и подарки пропадут';
+        resetBtn.textContent = 'Нажмите ещё раз — всё начнётся с самого начала';
         setTimeout(() => { resetBtn.textContent = resetText; }, 4000);
         return;
       }
       armed = 0; resetBtn.textContent = resetText;
       M.state.garden = [];
       M.save();
-      M.emit('gardenReset');
+      M.emit('gardenReset', { all: true });   // garden, bouquet, gifts, wild flowers
+      M.state.day = 0;
+      M.newDay();                              // a fresh first morning
       close();
     };
   });
