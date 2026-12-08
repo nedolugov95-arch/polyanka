@@ -942,6 +942,18 @@ Meadow.C = {
       });
       return null;
     },
+    bouquet(o) {
+      // a whole bouquet is ready: warm 5-note rising arpeggio, last note held, over a soft pad
+      const v = newVoice('bouquet', o, 3.6);
+      const p = P(o);
+      [0, 2, 4, 5, 7].forEach((s, i) => {
+        tone(v, stepFreq(p + s), i * 0.22, i === 4 ? 0.3 : 0.06, i === 4 ? 1.6 : 1.0, 0.07, i % 2 ? 'triangle' : 'sine');
+      });
+      [stepFreq(p - 5), stepFreq(p - 3), stepFreq(p)].forEach(f => {
+        tone(v, f, 0.1, 1.1, 1.4, 0.025, 'sine');
+      });
+      return null;
+    },
     gift(o) {
       // slow gentle chime cluster + faint airy shimmer (softer than magic)
       const v = newVoice('gift', o, 3.4);
@@ -2950,6 +2962,18 @@ Meadow.C = {
     }
   }
 
+  /* Does the waiting guest still want this species? M.wish.need (bouquet: remaining species, may repeat)
+     or M.wish.species (a single flower). Flowers already flying to the guest count as given. */
+  function wishWants(sp) {
+    const w = M.wish;
+    if (!w) return false;
+    const list = Array.isArray(w.need) ? w.need : [w.species];
+    const want = list.filter(s => s === sp).length;
+    if (!want) return false;
+    const enRoute = flying.filter(f => f.carry && f.carry.mode === 'wish' && f.species === sp).length;
+    return enRoute < want;
+  }
+
   /* a flower leaves its bed and glides to the waiting guest */
   function startWishFlight(p, fromTap) {
     const w = M.wish;
@@ -2971,7 +2995,8 @@ Meadow.C = {
   function finishWish(p) {
     const c = p.carry;
     const i = flying.indexOf(p); if (i >= 0) flying.splice(i, 1);
-    const ok = !!(M.wish && M.wish.species === p.species);
+    const w = M.wish;
+    const ok = !!(w && (Array.isArray(w.need) ? w.need.indexOf(p.species) >= 0 : w.species === p.species));
     try { M.emit('flowerGiven', { species: p.species, color: p.color, x: c.wx, y: c.wy }); } catch (e) { /* keep going */ }
     if (ok) { p.carry = null; return; }
     // nobody is waiting any more: the flower must not vanish — it goes to the vase
@@ -3714,7 +3739,7 @@ Meadow.C = {
     c.t = 0; c.x0 = c.x; c.y0 = c.y; c.tilt0 = c.tilt; c.stem0 = c.stem0;
     const w = M.wish;
     const nearWish = !cancelled && !!w && isFinite(w.x) && isFinite(w.y) && M.dist(x, y, w.x, w.y) < (w.r || 95);
-    if (nearWish && w.species === p.species && startWishFlight(p, false)) {
+    if (nearWish && wishWants(p.species) && startWishFlight(p, false)) {
       // flying to the guest
     } else if (!cancelled && !nearWish && M.dist(x, y, VASE.x, VASE.y - 70) < 130) {
       toVase(p);
@@ -3776,7 +3801,7 @@ Meadow.C = {
     if (p.stage >= 4) {
       if (!p.bloomed || p.anim || p.blowing) return true;
       if (p.wilt > 0 || p.wilting) { tinySway(p, 0.4); return true; }
-      if (M.wish && M.wish.species === p.species && carryable(p) && startWishFlight(p, true)) return true;
+      if (wishWants(p.species) && carryable(p) && startWishFlight(p, true)) return true;
       if (p.species === 'dandelion' && p.puff > 0.05) { if (p.puff >= 0.95) blow(p); return true; }
       if (p.cool > 0) return true;
       p.wobAmp = 1; p.wobT = 0; p.cool = 1.5; p.hapAge = 0;
@@ -3835,6 +3860,7 @@ Meadow.C = {
 
   const iconP = { happy: 0, puff: 0, blown: 0, sleepy: 0 };
   M.garden = {
+    wishWants(sp) { return wishWants(sp); },   // true if the waiting guest still needs this species
     preferNext: null,
     all() {
       const out = [];
@@ -5545,7 +5571,15 @@ Meadow.C = {
   const EDGE = 1700;
   const BUB = { x: 895, y: 742 };        // thought bubble centre
   const BSC = { lupine: [0.62, 22], sunflower: [0.78, 6], bellflower: [0.88, 4], cornflower: [0.92, 2] };   // bubble picture scale / y shift for tall species
-  const KINDS = ['bunny', 'mouse', 'bear', 'fox'];
+  const KINDS = ['bunny', 'mouse', 'bear', 'fox'];            // the four who gather at the finale
+  const ALL_KINDS = ['bunny', 'mouse', 'bear', 'fox', 'squirrel', 'kitten', 'puppy', 'turtle', 'raccoon', 'fawn'];
+  // per kind: walking speed factor, step rate (s per cycle), bob height, style
+  const GAIT = {
+    bunny: { sp: 1, per: 0.95, bob: 16, hop: 'cont' }, squirrel: { sp: 1, per: 1.5, bob: 12, hop: 'pause' },
+    mouse: { sp: 1, per: 0.95, bob: 4 }, bear: { sp: 1, per: 0.95, bob: 4 }, fox: { sp: 1, per: 0.95, bob: 4 },
+    kitten: { sp: 0.95, per: 1.0, bob: 3 }, puppy: { sp: 1, per: 1.15, bob: 9 }, turtle: { sp: 0.5, per: 2.3, bob: 1.2 },
+    raccoon: { sp: 0.9, per: 1.0, bob: 3.5 }, fawn: { sp: 1, per: 1.0, bob: 5 },
+  };
   const DEFAULT_SPECIES = ['daisy', 'tulip', 'bellflower', 'sunflower', 'poppy', 'cornflower', 'lupine', 'pansy', 'rose', 'forgetmenot', 'lily'];
 
   /* ---------------- tiny drawing helpers ---------------- */
@@ -5564,80 +5598,31 @@ Meadow.C = {
 
   /* ---------------- animal looks ---------------- */
   const LOOK = {
-    bunny: { body: '#d9cfc2', bw: 40, bh: 46, hr: 33, hx: 8, hy: -104, inner: '#e3b9b4' },
-    mouse: { body: '#c8bdb0', bw: 34, bh: 40, hr: 30, hx: 7, hy: -90,  inner: '#e0bcb2' },
-    bear:  { body: '#a88b6e', bw: 46, bh: 50, hr: 38, hx: 8, hy: -112, inner: '#cdb393' },
-    fox:   { body: '#d9a07a', bw: 38, bh: 46, hr: 33, hx: 8, hy: -104, inner: '#8f6b58' },
+    bunny: { body: '#d9cfc2', bw: 40, bh: 46, hr: 33, hx: 8, hy: -104, inner: '#e3b9b4', top: 185 },
+    mouse: { body: '#c8bdb0', bw: 34, bh: 40, hr: 30, hx: 7, hy: -90,  inner: '#e0bcb2', top: 150 },
+    bear:  { body: '#a88b6e', bw: 46, bh: 50, hr: 38, hx: 8, hy: -112, inner: '#cdb393', top: 150 },
+    fox:   { body: '#d9a07a', bw: 38, bh: 46, hr: 33, hx: 8, hy: -104, inner: '#8f6b58', top: 150 },
+    squirrel: { body: '#c49a7a', bw: 33, bh: 42, hr: 29, hx: 9, hy: -96, inner: '#e6cdb6', top: 165 },
+    kitten:   { body: '#bdb5ab', bw: 34, bh: 40, hr: 31, hx: 8, hy: -92, inner: '#e2bcb2', top: 150 },
+    puppy:    { body: '#e2cfb4', bw: 38, bh: 40, hr: 32, hx: 9, hy: -92, inner: '#b99673', top: 150 },
+    turtle:   { body: '#9fb08a', skin: '#cbd0ac', bw: 58, bh: 40, hr: 20, hx: 58, hy: -52, inner: '#cbd0ac', top: 105, hold: [92, -50], hs: 0.85, cx: 22, hw: 88 },
+    raccoon:  { body: '#b3aca4', bw: 38, bh: 42, hr: 32, hx: 8, hy: -96, inner: '#8f8882', top: 155 },
+    fawn:     { body: '#d2ad86', bw: 36, bh: 36, hr: 27, hx: 9, hy: -92, inner: '#e6c1b2', lift: 22, top: 185 },
   };
+  Object.keys(LOOK).forEach(k => { const L = LOOK[k]; if (!L.hold) L.hold = [25, -62]; if (!L.hs) L.hs = 1; if (!L.cx) L.cx = 0; if (!L.hw) L.hw = 58; if (!L.lift) L.lift = 0; });
 
-  /* o: { kind, bob, ph, walk, eye, happy, wave, wt, t, hold(fnOrNull), sy } — drawn facing RIGHT, caller mirrors */
-  function drawAnimal(g, o) {
-    const L = LOOK[o.kind], body = L.body, dark = shade(body, 0.16), light = o.kind === 'fox' ? P.cream : lite(body, 0.5);
-    const { bw, bh, hr } = L;
-    const t = o.t, br = 1 + 0.016 * Math.sin(t * TAU / 4.6);
-    const hx = L.hx, hy = L.hy + (o.walk ? 0 : 0) + Math.sin(t * TAU / 4.6 + 0.6) * 0.8;
-
-    // ground shadow
-    ell(g, 3, 1, bw * 1.15, 8, 'rgba(93,84,75,0.14)');
-
-    g.save(); g.translate(0, o.bob || 0);
-    const sq = o.sy || 1;       // squash of the whole figure around the feet
-    g.scale(1 / Math.sqrt(sq), sq);
-
-    // ---- tail (behind)
-    const sway = Math.sin(t * TAU / 5.2);
-    if (o.kind === 'bunny') {
-      circ(g, -bw * 0.92, -22, 13, lite(body, 0.55));
-    } else if (o.kind === 'bear') {
-      circ(g, -bw * 0.95, -22, 11, dark);
-    } else if (o.kind === 'mouse') {
-      g.beginPath(); g.moveTo(-bw * 0.8, -9);
-      g.bezierCurveTo(-bw * 1.5, -6, -bw * 1.7, -32 + sway * 4, -bw * 2.0, -34 + sway * 6);
-      g.strokeStyle = '#d6b8ac'; g.lineWidth = 4.5; g.lineCap = 'round'; g.stroke();
-    } else {
-      g.save(); g.translate(-bw * 0.8, -26); g.rotate(-0.95 + sway * 0.07);
-      ell(g, -30, 0, 40, 18, body);
-      ell(g, -58, 0, 16, 14, P.cream);
-      ell(g, -22, -4, 24, 7, lite(body, 0.25));
-      g.restore();
-    }
-
-    // ---- far ear(s) (behind head)
-    drawEars(g, o, L, hx, hy, true);
-
-    // ---- body
-    ell(g, 0, -bh, bw * br, bh * br, body);
-    ell(g, bw * 0.3, -bh * 0.88, bw * 0.62, bh * 0.66, light);
-    ell(g, -bw * 0.45, -bh * 1.2, bw * 0.3, bh * 0.3, M.rgba(P.cream, 0.12));
-
-    // ---- feet
-    const lift = o.walk ? Math.max(0, Math.sin(o.ph)) * 7 : 0, lift2 = o.walk ? Math.max(0, -Math.sin(o.ph)) * 7 : 0;
-    ell(g, bw * 0.38, -7 - lift, 18, 9, dark);
-    ell(g, -bw * 0.12, -6 - lift2, 16, 8.5, shade(body, 0.24));
-
-    // ---- far arm
-    ell(g, bw * 0.1, -bh * 0.95, 9, 19, shade(body, 0.24), 0.12);
-
-    // ---- head
-    circ(g, hx, hy, hr, body);
-    if (o.kind === 'fox') {
-      ell(g, hx + hr * 0.42, hy + hr * 0.4, hr * 0.66, hr * 0.46, P.cream);
-      ell(g, hx + hr * 0.3, hy - hr * 0.5, hr * 0.5, hr * 0.12, lite(body, 0.4));
-    }
-    // muzzle
-    const mzC = o.kind === 'bear' ? '#d9c4a6' : o.kind === 'fox' ? P.cream : lite(body, 0.55);
-    ell(g, hx + hr * 0.62, hy + hr * 0.36, hr * 0.38, hr * 0.28, mzC);
-    // nose
-    const noseC = o.kind === 'mouse' || o.kind === 'bunny' ? '#c99a96' : P.ink;
-    ell(g, hx + hr * 0.84, hy + hr * 0.24, hr * 0.12, hr * 0.085, noseC);
-    // mouth
+  /* shared face: muzzle, nose, mouth, blush, eyes. ek = size multiplier for eyes */
+  function drawFace(g, o, hx, hy, hr, mzC, noseC, ek) {
+    ek = ek || 1;
+    const lowMz = o.kind === 'fawn' ? 1.45 : 1;
+    ell(g, hx + hr * 0.62, hy + hr * 0.36, hr * 0.38 * lowMz, hr * 0.28, mzC);
+    ell(g, hx + hr * 0.84, hy + hr * 0.24, hr * 0.12 * ek, hr * 0.085 * ek, noseC);
     const sm = 0.3 + 0.7 * (o.happy || 0);
-    g.beginPath(); g.arc(hx + hr * 0.66, hy + hr * 0.38 - 1, 4 + 3.5 * sm, Math.PI * (0.18 - 0.05 * sm), Math.PI * (0.78 + 0.07 * sm));
+    g.beginPath(); g.arc(hx + hr * 0.66, hy + hr * 0.38 - 1, (4 + 3.5 * sm) * (ek > 1 ? 0.8 : 1), Math.PI * (0.18 - 0.05 * sm), Math.PI * (0.78 + 0.07 * sm));
     g.strokeStyle = M.rgba(P.ink, 0.6); g.lineWidth = 1.9; g.lineCap = 'round'; g.stroke();
-    // cheek blush
+    if (o.kind === 'puppy' && (o.happy || 0) > 0.25) ell(g, hx + hr * 0.66, hy + hr * 0.62, hr * 0.13, hr * 0.17 * Math.min(1, (o.happy - 0.25) * 2), '#e3a9a4');
     ell(g, hx + hr * 0.2, hy + hr * 0.38, hr * 0.24, hr * 0.15, M.rgba('#e3a9a4', 0.32 + 0.2 * (o.happy || 0)));
-    // eyes
-    const ey = hy + hr * 0.02, er = hr * 0.145;
+    const ey = hy + hr * 0.02, er = hr * 0.145 * ek;
     [hx + hr * 0.2, hx + hr * 0.7].forEach((ex, i) => {
       const e = o.eye, h = o.happy || 0;
       if (h > 0.5) {
@@ -5652,27 +5637,212 @@ Meadow.C = {
         if (e > 0.6) circ(g, ex + er * 0.3, ey - er * 0.35, er * 0.32, M.rgba(P.cream, 0.85));
       }
     });
+  }
+
+  /* o: { kind, bob, ph, walk, eye, happy, wave, wt, t, hold(fnOrNull), sy } — drawn facing RIGHT, caller mirrors */
+  function drawAnimal(g, o) {
+    if (o.kind === 'turtle') { drawTurtle(g, o); return; }
+    const L = LOOK[o.kind], body = L.body, dark = shade(body, 0.16), k = o.kind;
+    const light = k === 'fox' ? P.cream : k === 'kitten' ? lite(body, 0.62) : k === 'squirrel' ? lite(body, 0.62) : k === 'raccoon' ? lite(body, 0.4) : k === 'fawn' ? lite(body, 0.5) : lite(body, 0.5);
+    const { bw, bh, hr } = L;
+    const t = o.t, br = 1 + 0.016 * Math.sin(t * TAU / 4.6);
+    const hx = L.hx, hy = L.hy + Math.sin(t * TAU / 4.6 + 0.6) * 0.8;
+    const lift = L.lift;
+
+    // ground shadow
+    ell(g, 3, 1, bw * 1.15, 8, 'rgba(93,84,75,0.14)');
+
+    g.save(); g.translate(0, o.bob || 0);
+    const sq = o.sy || 1;       // squash of the whole figure around the feet
+    g.scale(1 / Math.sqrt(sq), sq);
+
+    // ---- thin legs (fawn), behind the body
+    const sw1 = o.walk ? Math.sin(o.ph) : 0, sw2 = o.walk ? Math.sin(o.ph + Math.PI) : 0;
+    if (k === 'fawn') {
+      const legs = [[-bw * 0.62, sw2, true], [bw * 0.1, sw1, true], [-bw * 0.3, sw1, false], [bw * 0.45, sw2, false]];
+      legs.forEach(([lx, s, far]) => {
+        const c = far ? shade(body, 0.2) : shade(body, 0.07), fx = lx + s * 7, fy = -4 - Math.max(0, s) * 6;
+        g.beginPath(); g.moveTo(lx, -lift - 10); g.quadraticCurveTo(lx + s * 1.5, -lift * 0.5, fx, fy);
+        g.strokeStyle = c; g.lineWidth = 8; g.lineCap = 'round'; g.stroke();
+        ell(g, fx + 1.5, fy + 1, 6.5, 4, '#a58a6f');
+      });
+    }
+    g.save(); g.translate(0, -lift);
+
+    // ---- tail (behind)
+    const sway = Math.sin(t * TAU / 5.2);
+    if (k === 'bunny') {
+      circ(g, -bw * 0.92, -22, 13, lite(body, 0.55));
+    } else if (k === 'bear') {
+      circ(g, -bw * 0.95, -22, 11, dark);
+    } else if (k === 'mouse') {
+      g.beginPath(); g.moveTo(-bw * 0.8, -9);
+      g.bezierCurveTo(-bw * 1.5, -6, -bw * 1.7, -32 + sway * 4, -bw * 2.0, -34 + sway * 6);
+      g.strokeStyle = '#d6b8ac'; g.lineWidth = 4.5; g.lineCap = 'round'; g.stroke();
+    } else if (k === 'fox') {
+      g.save(); g.translate(-bw * 0.8, -26); g.rotate(-0.95 + sway * 0.07);
+      ell(g, -30, 0, 40, 18, body);
+      ell(g, -58, 0, 16, 14, P.cream);
+      ell(g, -22, -4, 24, 7, lite(body, 0.25));
+      g.restore();
+    } else if (k === 'squirrel') {   // big fluffy tail curled up and over the back
+      const s2 = sway * 2.5, tc = body, tl = lite(body, 0.3);
+      g.beginPath();
+      sub(g, -bw * 1.05, -30, 21, 30, 0.2); sub(g, -bw * 1.35, -66 + s2 * 0.3, 25, 40, -0.12);
+      sub(g, -bw * 1.2, -104 + s2 * 0.6, 26, 27, 0); sub(g, -bw * 0.9, -113 + s2 * 0.8, 20, 18, 0); sub(g, -bw * 0.62, -116 + s2, 16, 14, 0);
+      g.fillStyle = tc; g.fill();
+      g.beginPath(); sub(g, -bw * 1.42, -70 + s2 * 0.3, 10, 28, -0.12); sub(g, -bw * 1.24, -106 + s2 * 0.6, 12, 14, 0);
+      g.fillStyle = M.rgba(tl, 0.7); g.fill();
+    } else if (k === 'kitten') {     // long tail with a slow curl
+      const s2 = sway;
+      const tail = () => {
+        g.beginPath(); g.moveTo(-bw * 0.8, -14);
+        g.bezierCurveTo(-bw * 1.7, -8, -bw * 2.0, -48 + s2 * 4, -bw * 1.6, -66 + s2 * 7);
+        g.bezierCurveTo(-bw * 1.35, -80 + s2 * 8, -bw * 0.95, -78 + s2 * 8, -bw * 0.9, -66 + s2 * 6);
+      };
+      tail(); g.strokeStyle = body; g.lineWidth = 11; g.lineCap = 'round'; g.stroke();
+      tail(); g.strokeStyle = M.rgba(shade(body, 0.3), 0.55); g.lineWidth = 11; g.lineCap = 'butt'; g.setLineDash([7, 15]); g.stroke(); g.setLineDash([]);
+    } else if (k === 'puppy') {      // short slow wag
+      g.save(); g.translate(-bw * 0.85, -44); g.rotate(-0.5 + Math.sin(t * TAU / 1.9) * 0.32);
+      ell(g, -10, 0, 17, 8, body); g.restore();
+    } else if (k === 'raccoon') {    // ringed tail
+      const rc = '#8c857e';
+      g.save(); g.translate(-bw * 0.8, -28); g.rotate(-0.5 + sway * 0.05);
+      ell(g, -34, 0, 44, 17, body);
+      [-16, -34, -52].forEach(x => ell(g, x, 0, 6, 15.3, rc));
+      ell(g, -70, 0, 9, 11, rc);
+      g.restore();
+    } else if (k === 'fawn') {
+      ell(g, -bw * 0.95, -bh * 1.1, 8, 12, P.cream, -0.5);
+    }
+
+    // ---- far ear(s) (behind head)
+    drawEars(g, o, L, hx, hy, true);
+
+    // ---- body
+    ell(g, 0, -bh, bw * br, bh * br, body);
+    ell(g, bw * 0.3, -bh * 0.88, bw * 0.62, bh * 0.66, light);
+    ell(g, -bw * 0.45, -bh * 1.2, bw * 0.3, bh * 0.3, M.rgba(P.cream, 0.12));
+    if (k === 'kitten') {
+      [[-bw * 0.5, -bh * 1.5, 0.5], [-bw * 0.2, -bh * 1.7, 0.2], [-bw * 0.75, -bh * 1.0, 0.8]].forEach(([x, y, r]) => ell(g, x, y, 11, 3.2, M.rgba(shade(body, 0.3), 0.5), r + 1.2));
+    } else if (k === 'puppy') {
+      ell(g, -bw * 0.35, -bh * 1.25, 12, 9, '#c9a982', 0.3);
+    } else if (k === 'fawn') {
+      [[-bw * 0.55, -bh * 1.35, 5], [-bw * 0.15, -bh * 1.62, 5.5], [-bw * 0.7, -bh * 0.9, 4.5], [-bw * 0.1, -bh * 1.1, 4.5], [-bw * 0.4, -bh * 0.55, 4]].forEach(([x, y, r]) => circ(g, x, y, r, M.rgba(P.cream, 0.8)));
+    } else if (k === 'raccoon') {
+      ell(g, -bw * 0.3, -bh * 1.4, bw * 0.45, bh * 0.2, M.rgba('#8c857e', 0.35), -0.2);
+    }
+
+    // ---- feet
+    if (k !== 'fawn') {
+      const l1 = o.walk ? Math.max(0, Math.sin(o.ph)) * 7 : 0, l2 = o.walk ? Math.max(0, -Math.sin(o.ph)) * 7 : 0;
+      ell(g, bw * 0.38, -7 - l1, 18, 9, dark);
+      ell(g, -bw * 0.12, -6 - l2, 16, 8.5, shade(body, 0.24));
+    }
+
+    // ---- far arm
+    ell(g, bw * 0.1, -bh * 0.95, 9, 19, shade(body, 0.24), 0.12);
+
+    // ---- head
+    circ(g, hx, hy, hr, body);
+    if (k === 'fox') {
+      ell(g, hx + hr * 0.42, hy + hr * 0.4, hr * 0.66, hr * 0.46, P.cream);
+      ell(g, hx + hr * 0.3, hy - hr * 0.5, hr * 0.5, hr * 0.12, lite(body, 0.4));
+    } else if (k === 'raccoon') {
+      ell(g, hx + hr * 0.1, hy - hr * 0.3, hr * 0.5, hr * 0.14, M.rgba(lite(body, 0.5), 0.85), -0.1);
+      ell(g, hx + hr * 0.45, hy + hr * 0.02, hr * 0.7, hr * 0.25, M.rgba('#857e78', 0.88), -0.04);
+    } else if (k === 'kitten') {
+      [-0.22, 0.12, 0.46].forEach(dx => ell(g, hx + hr * dx, hy - hr * 0.74, 2.6, hr * 0.17, M.rgba(shade(body, 0.32), 0.55), dx * 0.9));
+    } else if (k === 'fawn') {
+      [[0.0, -0.62], [0.3, -0.72], [-0.3, -0.45]].forEach(([dx, dy]) => circ(g, hx + hr * dx, hy + hr * dy, 3.2, M.rgba(P.cream, 0.75)));
+    } else if (k === 'squirrel') {
+      ell(g, hx + hr * 0.1, hy + hr * 0.45, hr * 0.5, hr * 0.32, M.rgba(lite(body, 0.4), 0.5));
+    }
+    const mzC = k === 'bear' ? '#d9c4a6' : k === 'fox' ? P.cream : k === 'kitten' ? lite(body, 0.72) : k === 'raccoon' ? lite(body, 0.62) : k === 'puppy' ? lite(body, 0.6) : lite(body, 0.55);
+    const noseC = k === 'mouse' || k === 'bunny' ? '#c99a96' : k === 'kitten' ? '#d6a6a2' : k === 'squirrel' ? '#8d6b58' : P.ink;
+    drawFace(g, o, hx, hy, hr, mzC, noseC, 1);
+    if (k === 'kitten') {   // soft whiskers
+      [[1.34, 0.28], [1.4, 0.52]].forEach(([dx, dy]) => {
+        g.beginPath(); g.moveTo(hx + hr * 0.82, hy + hr * (0.38 + (dy - 0.28) * 0.3)); g.lineTo(hx + hr * dx, hy + hr * dy);
+        g.strokeStyle = M.rgba(P.ink, 0.28); g.lineWidth = 1.4; g.lineCap = 'round'; g.stroke();
+      });
+    }
     // near ear(s)
     drawEars(g, o, L, hx, hy, false);
 
-    // ---- held flower (drawn between body and paws)
+    // ---- held flower(s) (drawn between body and paws)
     if (o.hold) {
-      g.save(); g.translate(25, -62); g.scale(o.dirx || 1, 1);
+      g.save(); g.translate(L.hold[0], L.hold[1]); g.scale(o.dirx || 1, 1);
       o.hold(g);
       g.restore();
     }
 
     // ---- near arm / paws
     if (o.hold) {
-      ell(g, 17, -56, 10, 11, dark);
-      ell(g, 34, -58, 10, 11, dark);
+      ell(g, L.hold[0] - 8, L.hold[1] + 6, 10, 11, dark);
+      ell(g, L.hold[0] + 9, L.hold[1] + 4, 10, 11, dark);
     } else if (o.wave > 0.01) {
-      const k = o.wave, s = Math.sin(o.wt * TAU / 1.6);
-      g.save(); g.translate(bw * 0.7, -bh * (1.25 + 0.4 * k)); g.rotate(-0.5 - 0.3 * k + 0.3 * k * s);
-      ell(g, 0, -10 * k, 9.5, 19 + 5 * k, dark); g.restore();
+      const kk = o.wave, s = Math.sin(o.wt * TAU / 1.6);
+      g.save(); g.translate(bw * 0.7, -bh * (1.25 + 0.4 * kk)); g.rotate(-0.5 - 0.3 * kk + 0.3 * kk * s);
+      ell(g, 0, -10 * kk, 9.5, 19 + 5 * kk, dark); g.restore();
     } else {
       ell(g, bw * 0.5, -bh * 0.9, 10, 20, dark, 0.28);
       circ(g, bw * 0.58, -bh * 0.5, 8, dark);
+    }
+    g.restore();   // lift
+    g.restore();
+  }
+
+  function hexPath(g, cx, cy, r, sy) {
+    g.beginPath();
+    for (let i = 0; i < 6; i++) { const a = i * TAU / 6 + Math.PI / 6; const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r * sy; i ? g.lineTo(x, y) : g.moveTo(x, y); }
+    g.closePath();
+  }
+
+  function drawTurtle(g, o) {
+    const L = LOOK.turtle, shell = L.body, skin = L.skin, t = o.t, k = L.hold;
+    const br = 1 + 0.014 * Math.sin(t * TAU / 5);
+    ell(g, 8, 1, 74, 8, 'rgba(93,84,75,0.14)');
+    g.save(); g.translate(0, o.bob || 0);
+    const sq = o.sy || 1; g.scale(1 / Math.sqrt(sq), sq);
+    const l1 = o.walk ? Math.max(0, Math.sin(o.ph)) * 5 : 0, l2 = o.walk ? Math.max(0, -Math.sin(o.ph)) * 5 : 0;
+    const dsk = shade(skin, 0.2);
+    // tail + far legs
+    ell(g, -60, -13, 11, 5.5, dsk, 0.35);
+    ell(g, -22, -7 - l2, 14, 8, dsk); ell(g, 44, -7 - l1, 14, 8, dsk);
+    // neck + head (behind shell edge)
+    ell(g, 46, -34 + Math.sin(t * TAU / 4.6) * 0.6, 17, 14, skin, -0.5);
+    // shell
+    const shellPath = () => {
+      g.beginPath(); g.moveTo(-60, -15); g.bezierCurveTo(-62, -74 * br, 62, -74 * br, 60, -15);
+      g.quadraticCurveTo(0, -4, -60, -15); g.closePath();
+    };
+    ell(g, 0, -14, 62, 10, lite(shell, 0.5));
+    shellPath(); g.fillStyle = shell; g.fill();
+    g.save(); shellPath(); g.clip();
+    const lineC = M.rgba(shade(shell, 0.42), 0.8), fillC = lite(shell, 0.16);
+    [[-40, -34, 12], [40, -34, 12], [0, -46, 17]].forEach(([x, y, r]) => { hexPath(g, x, y, r, 0.8); g.fillStyle = fillC; g.fill(); g.strokeStyle = lineC; g.lineWidth = 2.4; g.lineJoin = 'round'; g.stroke(); });
+    g.beginPath(); [[-15, -34], [15, -34], [-9, -58], [9, -58], [-9, -24], [9, -24]].forEach(([x, y]) => { g.moveTo(x, y); g.lineTo(x * 1.9, y * 1.15 - 3); });
+    g.strokeStyle = lineC; g.lineWidth = 2.2; g.lineCap = 'round'; g.stroke();
+    ell(g, -16, -56, 20, 7, M.rgba(P.cream, 0.2), -0.3);
+    g.restore();
+        // head
+    const hx = L.hx, hy = L.hy + Math.sin(t * TAU / 4.6 + 0.6) * 0.8, hr = L.hr;
+    circ(g, hx, hy, hr, skin);
+    ell(g, hx + hr * 0.1, hy - hr * 0.55, hr * 0.7, hr * 0.2, M.rgba(lite(skin, 0.5), 0.5));
+    drawFace(g, o, hx, hy, hr, lite(skin, 0.45), shade(skin, 0.35), 1.45);
+    // near legs
+    ell(g, -30, -7 - l1, 15, 9, skin); ell(g, 36, -7 - l2, 15, 9, skin);
+    // held flower(s) / waving / resting leg
+    if (o.hold) {
+      g.save(); g.translate(k[0], k[1]); g.scale((o.dirx || 1) * L.hs, L.hs);
+      o.hold(g);
+      g.restore();
+      ell(g, k[0] - 6, k[1] + 34, 9, 9, skin); ell(g, k[0] + 8, k[1] + 36, 9, 9, skin);
+    } else if (o.wave > 0.01) {
+      const kk = o.wave, s = Math.sin(o.wt * TAU / 1.6);
+      g.save(); g.translate(48, -16 - 10 * kk); g.rotate(-0.9 * kk + 0.3 * kk * s);
+      ell(g, 6, 0, 14, 8, skin); g.restore();
     }
     g.restore();
   }
@@ -5680,6 +5850,7 @@ Meadow.C = {
   function drawEars(g, o, L, hx, hy, far) {
     const hr = L.hr, k = o.kind, body = L.body, t = o.t;
     const flick = o.flick || 0;
+    if (k === 'turtle') return;
     if (k === 'bunny') {
       const sw = Math.sin(t * TAU / 6) * 0.04;
       const defs = far ? [[-hr * 0.28, -0.26 + sw, 0.88]] : [[hr * 0.3, 0.04 + sw * 0.6 - flick * 0.12, 1]];
@@ -5690,22 +5861,39 @@ Meadow.C = {
         ell(g, 0, -ry * 0.8, 6 * sc, ry * 0.7, L.inner);
         g.restore();
       });
-    } else if (k === 'mouse' || k === 'bear') {
-      const r = k === 'mouse' ? 17 : 14.5;
+    } else if (k === 'mouse' || k === 'bear' || k === 'raccoon') {
+      const r = k === 'mouse' ? 17 : k === 'raccoon' ? 13.5 : 14.5;
       const pos = far ? [-hr * 0.5, -hr * 0.82] : [hr * 0.5, -hr * 0.8];
       const c = far ? shade(body, 0.12) : body;
       circ(g, hx + pos[0], hy + pos[1], r, c);
-      circ(g, hx + pos[0] + (far ? 0 : 1), hy + pos[1] + 1.5, r * 0.6, L.inner);
-    } else {                                   // fox: soft triangular ears
+      circ(g, hx + pos[0] + (far ? 0 : 1), hy + pos[1] + 1.5, r * 0.6, k === 'raccoon' ? M.rgba(L.inner, 0.9) : L.inner);
+    } else if (k === 'puppy') {                // floppy ears: far one body colour, near one light brown
+      const c = far ? shade(body, 0.1) : L.inner;
+      const sw = Math.sin(t * TAU / 5.5) * 0.03;
+      g.save(); g.translate(hx + (far ? hr * 0.92 : -hr * 0.32), hy - hr * 0.5); g.rotate((far ? -0.5 : 0.1) + sw);
+      ell(g, 0, 15, 12.5, 25, c);
+      g.restore();
+    } else if (k === 'fawn') {                 // big leaf-shaped ears angled outward
+      g.save(); g.translate(hx + (far ? -hr * 0.5 : hr * 0.28), hy - hr * 0.72); g.rotate(far ? -1.05 : 0.8 - flick * 0.1);
+      const s = far ? 0.92 : 1;
+      ell(g, 0, -15 * s, 12.5 * s, 20 * s, far ? shade(body, 0.12) : body);
+      ell(g, 0, -14 * s, 7 * s, 14 * s, M.rgba(L.inner, 0.85));
+      g.restore();
+    } else {                                   // fox / kitten / squirrel: soft triangular ears
+      const sc = k === 'kitten' ? 0.82 : k === 'squirrel' ? 0.66 : 1;
       const bx = hx + (far ? -hr * 0.45 : hr * 0.4), by = hy - hr * 0.78;
       g.save(); g.translate(bx, by); g.rotate(far ? -0.25 : 0.12);
-      const s = far ? 0.9 : 1;
+      const s = (far ? 0.9 : 1) * sc;
       g.beginPath(); g.moveTo(-15 * s, 2); g.quadraticCurveTo(-13 * s, -26 * s, 2 * s, -44 * s);
       g.quadraticCurveTo(15 * s, -25 * s, 15 * s, 2); g.closePath();
       g.fillStyle = far ? shade(body, 0.12) : body; g.fill();
       g.beginPath(); g.moveTo(-8 * s, 0); g.quadraticCurveTo(-7 * s, -17 * s, 2 * s, -31 * s);
       g.quadraticCurveTo(9 * s, -16 * s, 9 * s, 0); g.closePath();
       g.fillStyle = M.rgba(L.inner, 0.8); g.fill();
+      if (k === 'squirrel') {   // little tuft on the tip
+        g.beginPath(); g.moveTo(2 * s, -42 * s); g.quadraticCurveTo(0, -56 * s - 2, 6 * s, -62 * s); g.quadraticCurveTo(7 * s, -52 * s, 4 * s, -40 * s);
+        g.fillStyle = shade(body, far ? 0.3 : 0.22); g.fill();
+      }
       g.restore();
     }
   }
@@ -5731,8 +5919,8 @@ Meadow.C = {
   let kindIdx = 0;
   let lastWish = null;
   let helloCool = 0;
-  const bub = { a: 0, sp: null, col: null, bump: 0 };
-  let hint = null, hintNext = 20, lastTapAt = -99;
+  const bub = { a: 0, sp: null, col: null, bump: 0, bq: false, items: [] };
+  let hint = null, hintNext = 20, lastTapAt = -99, prefT = 0;
   const fin = { started: false, spawned: 0, timer: 0 };
 
   function speciesList() {
@@ -5760,7 +5948,7 @@ Meadow.C = {
     return {
       kind, role, seat, x: EDGE, y: seat.y, dir: -1, st: 'in', t: 0, ph: Math.random() * 6, hold: null,
       eye: 1, hap: 0, wave: 0, wt: 0, blinkIn: M.rand(3, 6), blinkT: -1, bounce: -1, waited: 0, flickT: M.rand(6, 10), flick: 0, sit: 0,
-      sy: 1, hop: 0,
+      sy: 1, hop: 0, held: [], got: 0, wrapA: 0, emitted: 0, bqMode: '', bqN: 0,
     };
   }
 
@@ -5796,9 +5984,61 @@ Meadow.C = {
     return { species: M.pick(pd.length ? pd : pool), prefer: true };
   }
 
+  /* the "bag": all 10 kinds shuffled, taken one by one, refilled when empty, never the same kind twice in a row */
+  function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  function nextKind() {
+    const S = M.state, last = S.lastKind;
+    let bag = Array.isArray(S.bag) ? S.bag.filter(k => ALL_KINDS.indexOf(k) >= 0) : [];
+    if (!bag.length) bag = shuffle(ALL_KINDS.slice());
+    if (bag[0] === last) {
+      const j = bag.findIndex(k => k !== last);
+      if (j > 0) { const t = bag[0]; bag[0] = bag[j]; bag[j] = t; }
+      else { bag = shuffle(ALL_KINDS.filter(k => k !== last)); }
+    }
+    const kind = bag.shift();
+    S.bag = bag; S.lastKind = kind;
+    try { M.save && M.save(); } catch (e) { /* ignore */ }
+    return kind;
+  }
+
+  function uniq(a) { return a.filter((s, i) => a.indexOf(s) === i); }
+  /* species for a bouquet: bloomed first, then growing, then seen, then anything; no magic / dandelion */
+  function chooseBouquet(n) {
+    const all = gardenAll(), fl = gardenFlowers();
+    const ok = s => s && s !== 'magic' && s !== 'dandelion';
+    let b = fl.map(f => f.species).filter(ok);
+    if (!b.length) b = all.filter(p => p.bloomed && !p.wilting && p.stage <= 4).map(p => p.species).filter(ok);
+    b = uniq(b);
+    const gr = uniq(all.filter(p => !p.bloomed && p.stage <= 3).map(p => p.species).filter(ok)).filter(s => b.indexOf(s) < 0);
+    const seen = uniq((Array.isArray(M.state.seen) ? M.state.seen : []).filter(ok));
+    const used = b.concat(gr);
+    const sn = seen.filter(s => used.indexOf(s) < 0);
+    const rest = speciesList().filter(s => used.indexOf(s) < 0 && sn.indexOf(s) < 0);
+    const ordered = shuffle(b.slice()).concat(shuffle(gr), shuffle(sn), shuffle(rest));
+    const need = [];
+    if (M.chance(0.25)) {                 // "two tulips"
+      need.push(ordered[0], ordered[0]);
+      if (n > 2) need.push(ordered[1] || ordered[0]);
+    } else {
+      for (let i = 0; i < n; i++) need.push(ordered[i] || ordered[i % Math.max(1, ordered.length)] || 'daisy');
+    }
+    return need;
+  }
+  function plantedSpecies() { return gardenAll().map(p => p.species); }
+  function reassertPrefer() {     // ask the garden to plant a still-needed species that is not in the garden yet
+    if (!M.garden || !M.wish) return;
+    const have = plantedSpecies();
+    const missing = (M.wish.need || [M.wish.species]).filter(s => have.indexOf(s) < 0);
+    M.garden.preferNext = missing.length ? missing[0] : null;
+  }
+  function clearPrefer() {
+    if (!M.garden || !M.wish) return;
+    const need = M.wish.need || [M.wish.species];
+    if (need.indexOf(M.garden.preferNext) >= 0) M.garden.preferNext = null;
+  }
+
   function spawnVisit() {
-    const kind = KINDS[(M.state.guestIdx || 0) % KINDS.length];
-    M.state.guestIdx = ((M.state.guestIdx || 0) + 1) % KINDS.length;
+    const kind = nextKind();
     const G = newGuest(kind, 'visit', { x: SEAT.x, y: SEAT.y });
     visit = G; guests.push(G);
   }
@@ -5807,31 +6047,79 @@ Meadow.C = {
     G.st = 'sit'; G.t = 0; G.waited = 0;
     M.sound('hello', { x: G.x });
     if (G.role === 'visit') {
-      const w = chooseWish();
-      lastWish = w.species;
-      if (M.garden) M.garden.preferNext = w.species;
-      M.wish = { species: w.species, x: SEAT.x - 25, y: SEAT.y - 62, r: 95 };
-      bub.sp = w.species; bub.col = colorFor(w.species);
+      const L = LOOK[G.kind];
+      const px = SEAT.x - L.hold[0], py = SEAT.y + L.hold[1] - L.lift;
+      G.held = []; G.got = 0; G.wrapA = 0;
+      const delivered = Math.floor(Number(M.state.delivered) || 0);
+      bub.items = []; bub.bq = false;
+      if (delivered >= 2 && M.chance(0.35)) {
+        const n = delivered < 10 ? 2 : (M.chance(0.5) ? 2 : 3);
+        const need = chooseBouquet(n);
+        G.bqN = need.length;
+        M.wish = { species: need[0], need: need.slice(), bouquet: true, x: px, y: py, r: 95 };
+        lastWish = need[0];
+        bub.bq = true;
+        need.forEach(sp => bub.items.push({ sp, col: colorFor(sp), a: 0, ang: null, dying: false }));
+        reassertPrefer();
+      } else {
+        const w = chooseWish();
+        lastWish = w.species;
+        if (M.garden) M.garden.preferNext = w.species;
+        M.wish = { species: w.species, x: px, y: py, r: 95 };
+        bub.sp = w.species; bub.col = colorFor(w.species);
+      }
       hintNext = 20; hint = null;
     }
   }
 
+  /* a bouquet guest that has to go early still takes what it got, happily */
+  function startPartial(G) {
+    if (M.wish) { clearPrefer(); M.wish = null; }
+    hint = null;
+    G.st = 'bq'; G.t = 0; G.bqMode = 'part'; G.emitted = 0; G.wrapA = 0;
+  }
   function leave(G, why) {
-    if (G.st === 'out') return;
+    if (G.st === 'out' || G.st === 'bq' || G.st === 'hold' || G.st === 'gone') return;
     if (G === visit && M.wish) {
-      if (M.garden && M.garden.preferNext === M.wish.species) M.garden.preferNext = null;
+      clearPrefer();
       M.wish = null;
     }
+    if (G === visit && G.st === 'sit' && G.held.length && G.bqN) { startPartial(G); return; }
     G.st = 'out'; G.t = 0; G.dir = 1;
   }
 
   /* ---------------- events ---------------- */
   M.on('flowerGiven', d => {
     const G = visit;
-    if (!G || G.st !== 'sit' || !M.wish || !d || d.species !== M.wish.species) return;
+    if (!G || G.st !== 'sit' || !M.wish || !d) return;
+    const W = M.wish;
+    if (W.bouquet && Array.isArray(W.need)) {
+      const i = W.need.indexOf(d.species);
+      if (i < 0) return;
+      W.need.splice(i, 1);
+      G.held.push({ species: d.species, color: d.color || colorFor(d.species), age: 0 });
+      G.got = G.held.length;
+      const it = bub.items.find(q => q.sp === d.species && !q.dying);
+      if (it) it.dying = true;
+      hint = null;
+      if (W.need.length) {                       // the bunch grows
+        W.species = W.need[0];
+        if (M.garden && M.garden.preferNext === d.species && W.need.indexOf(d.species) < 0) M.garden.preferNext = null;
+        G.bounce = 0;
+        M.sound('hello', { x: G.x });
+        reassertPrefer();
+        return;
+      }
+      clearPrefer();                              // complete: wrap it up
+      M.wish = null;
+      G.st = 'bq'; G.t = 0; G.bqMode = 'full'; G.emitted = 0; G.wrapA = 0;
+      M.sound('bouquet', { x: G.x });
+      return;
+    }
+    if (d.species !== W.species) return;
     M.wish = null;
     if (M.garden && M.garden.preferNext === d.species) M.garden.preferNext = null;
-    G.st = 'happy'; G.t = 0; G.hold = { species: d.species, color: d.color || colorFor(d.species) };
+    G.st = 'happy'; G.t = 0; G.held = [{ species: d.species, color: d.color || colorFor(d.species), age: 0 }];
     M.sound('thanks', { x: G.x });
     hint = null;
   });
@@ -5852,12 +6140,14 @@ Meadow.C = {
     if (hint || !visit || visit.st !== 'sit' || !M.wish) return false;
     const w = M.world;
     if (w.asleep || w.evening > 0.6 || !M.garden) return false;
-    const sp = M.wish.species, W = M.wish;
+    const W = M.wish, needs = Array.isArray(W.need) ? W.need.slice() : [W.species];
     const all = gardenAll(), fl = gardenFlowers();
-    const f = fl.find(q => q.species === sp);
+    const wants = s => needs.indexOf(s) >= 0 && (!M.garden.wishWants || M.garden.wishWants(s));
+    const f = fl.find(q => wants(q.species));
     if (f) { hint = { mode: 'glide', t: 0, dur: 4.6, sx: f.x, sy: f.y, id: f.id, ex: W.x, ey: W.y }; return true; }
-    if (all.some(p => p.species === sp && p.bloomed && !p.wilting && p.stage <= 4)) { hintNext = visit.waited + 3; return false; }  // being carried
-    const g = all.find(p => p.species === sp && !p.wilting && p.stage <= 3);
+    if (all.some(p => needs.indexOf(p.species) >= 0 && p.bloomed && !p.wilting && p.stage <= 4)) { hintNext = visit.waited + 3; return false; }  // being carried
+    if (!needs.some(wants)) { hintNext = visit.waited + 3; return false; }               // everything needed is already on its way
+    const g = all.find(p => needs.indexOf(p.species) >= 0 && !p.wilting && p.stage <= 3);
     if (g) { hint = { mode: 'tap', t: 0, dur: 3.2, sx: g.x, sy: g.y }; return true; }
     let es = [];
     try { es = M.garden.emptySpots ? (M.garden.emptySpots() || []) : []; } catch (e) { es = []; }
@@ -5951,6 +6241,11 @@ Meadow.C = {
     // bubble
     const want = visit && M.wish ? 1 : 0;
     bub.a = M.clamp(bub.a + (want ? dt : -dt * 1.2));
+    updateBubbleItems(dt);
+    if (want && M.wish.bouquet) {             // keep nudging the garden toward a missing flower
+      prefT -= dt;
+      if (prefT <= 0) { prefT = 1.5; if (M.garden && !M.garden.preferNext) reassertPrefer(); }
+    }
 
     // hint
     if (hint) {
@@ -5969,6 +6264,16 @@ Meadow.C = {
     }
   }
 
+  function hopU(G) { return ((G.ph / TAU) % 1 + 1) % 1; }
+  /* advances the step phase and returns the distance to walk this frame */
+  function stepGuest(G, dt) {
+    const gt = GAIT[G.kind] || GAIT.mouse;
+    G.ph += dt * TAU / gt.per;
+    let k = gt.sp;
+    if (gt.hop === 'pause') { const u = hopU(G); k *= u < 0.6 ? 1.55 : 0.12; }
+    return WALK * k * dt;
+  }
+
   function updateGuest(G, dt) {
     const w = M.world;
     G.t += dt; G.wt += dt;
@@ -5984,7 +6289,8 @@ Meadow.C = {
     G.flickT -= dt; if (G.flickT <= 0 && G.flick <= 0) { G.flick = 0.001; G.flickT = M.rand(6, 11); }
     if (G.flick > 0) { G.flick += dt / 0.6; if (G.flick >= 1) G.flick = 0; }
     // smoothed expressions
-    const happyT = (G.st === 'happy' || G.st === 'hold') ? 1 : 0;
+    const happyT = (G.st === 'happy' || G.st === 'hold' || G.st === 'bq') ? 1 : 0;
+    for (let i = 0; i < G.held.length; i++) G.held[i].age += dt;
     G.hap = M.approach(G.hap, happyT, 3, dt);
     G.waveAmt = M.approach(G.waveAmt || 0, G.st === 'wave' ? 1 : 0, 4, dt);
     if (G.bounce >= 0) { G.bounce += dt; if (G.bounce > 0.9) G.bounce = -1; }
@@ -5993,8 +6299,8 @@ Meadow.C = {
     switch (G.st) {
       case 'in': {
         if (G.role === 'visit' && (w.evening > 0.6 || w.asleep)) { leave(G); break; }
-        G.dir = -1; G.walking = true; G.ph += dt * TAU / 0.95;
-        G.x -= WALK * dt;
+        G.dir = -1; G.walking = true;
+        G.x -= stepGuest(G, dt);
         if (G.x <= G.seat.x) { G.x = G.seat.x; sitDone(G); }
         break;
       }
@@ -6004,8 +6310,9 @@ Meadow.C = {
         if (G.role === 'visit') {
           G.waited += dt;
           if (w.evening > 0.6 || w.asleep) {
-            if (M.wish && M.garden && M.garden.preferNext === M.wish.species) M.garden.preferNext = null;
-            M.wish = null; G.st = 'wave'; G.t = 0; hint = null;
+            if (M.wish) clearPrefer();
+            M.wish = null; hint = null;
+            if (G.held.length && G.bqN) startPartial(G); else { G.st = 'wave'; G.t = 0; }
           }
         }
         break;
@@ -6020,8 +6327,20 @@ Meadow.C = {
         if (G.t >= 3.1) {
           G.st = 'hold'; G.t = 0;
           const L = LOOK[G.kind];
-          M.emit('delivered', { species: G.hold.species, color: G.hold.color, x: G.x - L.hx, y: G.y + L.hy });
+          M.emit('delivered', { species: G.held[0].species, color: G.held[0].color, x: G.x - L.hx, y: G.y + L.hy - L.lift });
         }
+        break;
+      }
+      case 'bq': {          // bouquet: wrap it, hop three times, then one 'delivered' per flower
+        const full = G.bqMode === 'full', t0 = full ? 4.3 : 0.7;
+        G.wrapA = full ? M.clamp(G.t / 0.6) : 0;
+        const u = G.t - 0.6;
+        if (full && u > 0 && u < 3.6) G.hop = Math.abs(Math.sin(u * Math.PI / 1.2)) * 20;
+        if (G.emitted < G.held.length && G.t >= t0 + G.emitted * 0.7) {
+          const L = LOOK[G.kind], it = G.held[G.emitted++];
+          M.emit('delivered', { species: it.species, color: it.color, x: G.x - L.hx, y: G.y + L.hy - L.lift });
+        }
+        if (G.emitted >= G.held.length) { G.st = 'hold'; G.t = 0; }
         break;
       }
       case 'hold': {
@@ -6030,8 +6349,8 @@ Meadow.C = {
         break;
       }
       case 'out': {
-        G.dir = 1; G.walking = true; G.ph += dt * TAU / 0.95;
-        G.x += WALK * dt;
+        G.dir = 1; G.walking = true;
+        G.x += stepGuest(G, dt);
         if (G.x > EDGE + 40) G.st = 'gone';
         break;
       }
@@ -6044,14 +6363,48 @@ Meadow.C = {
     const t = M.world.t;
     let bob = 0, walk = G.walking ? 1 : 0, sy = G.sy;
     if (G.walking) {
-      if (G.kind === 'bunny') {   // slow hops
+      const gt = GAIT[G.kind] || GAIT.mouse;
+      if (gt.hop === 'cont') {   // bunny: slow hops
         const h = Math.abs(Math.sin(G.ph / 2));
-        bob = -h * 16; walk = 0; sy = 1 + 0.05 * (1 - h) * Math.cos(G.ph);
-      } else bob = -Math.abs(Math.sin(G.ph)) * 4;
+        bob = -h * gt.bob; walk = 0; sy = 1 + 0.05 * (1 - h) * Math.cos(G.ph);
+      } else if (gt.hop === 'pause') {   // squirrel: small soft hops with pauses
+        const u = hopU(G), h = u < 0.6 ? Math.sin(u / 0.6 * Math.PI) : 0;
+        bob = -h * gt.bob; walk = 0; sy = 1 + 0.05 * (1 - h) * (u < 0.6 ? 0.5 : 1) * 0.6;
+      } else bob = -Math.abs(Math.sin(G.ph)) * gt.bob;
     }
     bob -= G.hop;
     if (G.bounce >= 0) { const k = Math.sin(Math.min(1, G.bounce / 0.9) * Math.PI); bob -= k * 14; sy *= 1 + 0.04 * k; }
     return { bob, walk, sy, t };
+  }
+
+  /* the flower(s) in the paws: 1 stem straight, 2-3 fanned; wrapped in a kraft cone once complete */
+  function drawHeld(g, G) {
+    const h = G.held, n = h.length;
+    const ang = n === 1 ? [0] : n === 2 ? [-0.2, 0.2] : [-0.3, 0, 0.3];
+    const sc = n === 1 ? 0.55 : 0.5;
+    const order = n === 3 ? [0, 2, 1] : h.map((_, i) => i);
+    order.forEach(i => {
+      const ap = M.ease.sine(M.clamp(h[i].age / 0.9));
+      g.save(); g.translate(0, 38); g.rotate(ang[i]);
+      drawFlower(g, h[i].species, h[i].color, 0, -38 - 8 * (G.wrapA || 0), sc * (0.4 + 0.6 * ap), ap);
+      g.restore();
+    });
+    if (G.wrapA > 0.01) drawCone(g, G.wrapA);
+  }
+
+  function drawCone(g, a) {
+    const kraft = '#e8d9c0', edge = shade(kraft, 0.2);
+    g.save(); g.globalAlpha *= a;
+    g.beginPath(); g.moveTo(-27, 22); g.quadraticCurveTo(0, 16, 27, 22); g.quadraticCurveTo(14, 46, 4, 66);
+    g.quadraticCurveTo(0, 68, -4, 66); g.quadraticCurveTo(-14, 46, -27, 22); g.closePath();
+    g.fillStyle = kraft; g.fill();
+    g.strokeStyle = M.rgba(edge, 0.7); g.lineWidth = 1.8; g.lineJoin = 'round'; g.stroke();
+    g.beginPath(); g.moveTo(-8, 25); g.quadraticCurveTo(-3, 46, 0, 62);
+    g.strokeStyle = M.rgba(edge, 0.45); g.lineWidth = 1.5; g.lineCap = 'round'; g.stroke();
+    ell(g, 0, 35.5, 18, 3.4, '#dfb4b6');
+    ell(g, -9, 33, 8.5, 5, '#dfb4b6', -0.45); ell(g, 9, 33, 8.5, 5, '#dfb4b6', 0.45);
+    circ(g, 0, 34.5, 3.8, '#cf9fa2');
+    g.restore();
   }
 
   function drawGuests(g) {
@@ -6062,7 +6415,7 @@ Meadow.C = {
       const o = {
         kind: G.kind, bob: p.bob, ph: G.ph, walk: p.walk, eye: G.eye, happy: G.hap, wave: G.waveAmt || 0, wt: G.wt,
         t: M.world.t + G.ph * 3, sy: p.sy, flick: G.flick > 0 ? Math.sin(G.flick * Math.PI) : 0, dirx: G.dir,
-        hold: G.hold ? (gg => drawFlower(gg, G.hold.species, G.hold.color, 0, 0, 0.55, 1)) : null,
+        hold: G.held.length ? (gg => drawHeld(gg, G)) : null,
       };
       drawAnimal(g, o);
       g.restore();
@@ -6078,8 +6431,68 @@ Meadow.C = {
     sub(g, BUB.x + dx + 34, BUB.y + dy + 30, 42, 32, 0);
   }
 
+  /* ---- bouquet bubble: remaining flowers fanned out of a small kraft cone ---- */
+  const FAN = 0.8;
+  const BQF = { lily: 0.78, sunflower: 0.9 };   // extra shrink for big heads inside the bouquet bubble
+  function fanTarget(i, n) { return (i - (n - 1) / 2) * FAN; }
+  function updateBubbleItems(dt) {
+    if (!bub.bq) return;
+    const alive = bub.items.filter(q => !q.dying), n = alive.length;
+    alive.forEach((q, i) => {
+      const tg = fanTarget(i, n);
+      q.ang = q.ang === null ? tg : q.ang + (tg - q.ang) * (1 - Math.exp(-dt * 3));
+      q.a = Math.min(1, q.a + dt / 0.8);
+    });
+    bub.items.forEach(q => { if (q.dying) { q.a -= dt / 0.5; if (q.ang === null) q.ang = 0; } });
+    bub.items = bub.items.filter(q => q.a > 0.001 || !q.dying);
+  }
+
+  function bqCloud(g, cx, cy) {
+    g.beginPath();
+    sub(g, cx - 98, cy + 14, 46, 38, 0);
+    sub(g, cx - 44, cy - 14, 58, 54, 0);
+    sub(g, cx + 30, cy - 16, 60, 54, 0);
+    sub(g, cx + 96, cy + 8, 48, 42, 0);
+    sub(g, cx - 40, cy + 30, 62, 38, 0);
+    sub(g, cx + 36, cy + 32, 62, 36, 0);
+  }
+
+  function drawBouquetBubble(g) {
+    const t = M.world.t, a = M.ease.sine(bub.a);
+    const bump = bub.bump > 0 ? Math.sin(Math.min(1, (0.9 - bub.bump) / 0.9) * Math.PI) * 9 : 0;
+    const dy = Math.sin(t * TAU / 5.2) * 4.5 - bump;
+    const cx = BUB.x - 14, cy = BUB.y + dy;
+    g.save(); g.globalAlpha = a;
+    [[968, 838, 8], [950, 814, 12]].forEach(([x, y, r]) => {
+      circ(g, x + 2, y + dy * 0.5 + 3, r, M.rgba(P.ink, 0.07));
+      circ(g, x, y + dy * 0.5, r + 2.5, M.rgba(P.ink, 0.16)); circ(g, x, y + dy * 0.5, r, M.rgba(P.cream, 0.95));
+    });
+    bqCloud(g, cx + 3, cy + 5); g.fillStyle = M.rgba(P.ink, 0.07); g.fill();
+    bqCloud(g, cx, cy); g.strokeStyle = M.rgba(P.ink, 0.2); g.lineWidth = 5; g.lineJoin = 'round'; g.stroke();
+    bqCloud(g, cx, cy); g.fillStyle = M.rgba(P.cream, 0.92); g.fill();
+    g.save(); bqCloud(g, cx, cy); g.clip();
+    const bg = g.createRadialGradient(cx, cy + 4, 8, cx, cy + 4, 80);
+    bg.addColorStop(0, M.rgba(P.grassLight, 0.75)); bg.addColorStop(0.7, M.rgba(P.grassLight, 0.5)); bg.addColorStop(1, M.rgba(P.grassLight, 0));
+    g.save(); g.translate(cx, cy + 4); g.scale(1.9, 1); g.translate(-cx, -(cy + 4));
+    g.fillStyle = bg; g.fillRect(cx - 82, cy - 76, 164, 160); g.restore();
+    // flowers fan out of the pivot at the cone's mouth
+    const px = cx, py = cy + 27, D = 56;
+    bub.items.slice().sort((p, q) => Math.abs(q.ang || 0) - Math.abs(p.ang || 0)).forEach(q => {
+      if (q.a <= 0.01) return;
+      const bs = BSC[q.sp], sc = 0.78 * (BQF[q.sp] || 1) * (bs ? bs[0] : 1), ap = M.ease.sine(Math.min(1, q.a));
+      g.save(); g.translate(px, py); g.rotate(q.ang || 0);
+      drawFlower(g, q.sp, q.col || P.flowers[0], 0, -D + (bs ? bs[1] * 0.78 : 0), sc * (0.7 + 0.3 * ap), ap);
+      g.restore();
+    });
+    g.save(); g.translate(cx, cy + 6); g.scale(0.8, 0.8); drawCone(g, 1); g.restore();
+    g.restore();
+    g.restore();
+  }
+
   function drawBubble(g) {
-    if (bub.a <= 0.01 || !bub.sp) return;
+    if (bub.a <= 0.01) return;
+    if (bub.bq) { drawBouquetBubble(g); return; }
+    if (!bub.sp) return;
     const t = M.world.t, a = M.ease.sine(bub.a);
     const bump = bub.bump > 0 ? Math.sin(Math.min(1, (0.9 - bub.bump) / 0.9) * Math.PI) * 9 : 0;
     const dy = Math.sin(t * TAU / 5.2) * 4.5 - bump;
@@ -6114,15 +6527,15 @@ Meadow.C = {
 
   /* ---------------- tap ---------------- */
   function tap(x, y) {
-    if (bub.a > 0.5 && M.wish && (((x - BUB.x) / 108) ** 2 + ((y - BUB.y - 8) / 88) ** 2) < 1) {
+    if (bub.a > 0.5 && M.wish && (((x - BUB.x + (bub.bq ? 14 : 0)) / (bub.bq ? 150 : 108)) ** 2 + ((y - BUB.y - 8) / 88) ** 2) < 1) {
       bub.bump = 0.9;
       if (!hint) startHint(true);
       return true;
     }
     for (const G of guests) {
       if (G.st === 'gone') continue;
-      const top = G.kind === 'bunny' ? 185 : 150;
-      if (Math.abs(x - G.x) < 58 && y > G.y - top && y < G.y + 10) {
+      const L = LOOK[G.kind] || LOOK.mouse;
+      if (Math.abs(x - (G.x + G.dir * L.cx)) < L.hw && y > G.y - L.top && y < G.y + 10) {
         G.bounce = 0;
         if (helloCool <= 0) { M.sound('hello', { x: G.x }); helloCool = 2; }
         return true;
@@ -6136,7 +6549,7 @@ Meadow.C = {
   M.register({
     name: 'visitors',
     layers: [66, 93, 96],
-    init() { guests = []; visit = null; nextT = 20; hint = null; hintNext = 20; bub.a = 0; fin.started = false; fin.spawned = 0; M.wish = null; },
+    init() { guests = []; visit = null; nextT = 20; hint = null; hintNext = 20; bub.a = 0; fin.started = false; fin.spawned = 0; M.wish = null; bub.items = []; bub.bq = false; },
     update,
     draw,
     tap,
