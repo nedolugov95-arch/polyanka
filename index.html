@@ -13,9 +13,31 @@
     -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
     -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
   #meadow { display: block; touch-action: none; position: fixed; inset: 0; }
-  #parent { position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+  #menuBtn { position: fixed; z-index: 5; width: 46px; height: 46px; border-radius: 50%;
+    top: calc(env(safe-area-inset-top) + 10px); right: calc(env(safe-area-inset-right) + 10px);
+    background: rgba(244, 239, 228, .55); touch-action: none; -webkit-user-select: none; user-select: none; }
+  #menuBtn svg { width: 46px; height: 46px; display: block; }
+  #menuBtn .ring { fill: none; stroke: #86a77f; stroke-width: 4; stroke-linecap: round;
+    stroke-dasharray: 126; stroke-dashoffset: 126; transform: rotate(-90deg); transform-origin: 23px 23px; }
+  #menuBtn.hold .ring { stroke-dashoffset: 0; transition: stroke-dashoffset 2s linear; }
+  #menuBtn .bars { stroke: #5d544b; stroke-opacity: .45; stroke-width: 3; stroke-linecap: round; }
+  #parent { position: fixed; inset: 0; z-index: 10; display: none; align-items: center; justify-content: center;
     background: rgba(77, 88, 120, .35); font: 17px/1.4 -apple-system, system-ui, "Segoe UI", sans-serif; color: var(--ink); }
   #parent.open { display: flex; }
+  #parent { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); box-sizing: border-box; }
+  .card.wide { width: min(760px, calc(100% - 24px)); max-height: calc(100% - 20px); box-sizing: border-box;
+    overflow: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-y; }
+  .cols { display: grid; grid-template-columns: 1.15fr 1fr; gap: 6px 22px; align-items: start; }
+  .cols > div > .btn:first-child { margin-top: 14px; }
+  @media (max-width: 600px) { .cols { grid-template-columns: 1fr; } }
+  @media (max-height: 460px) {
+    .card.wide { padding: 12px 18px; border-radius: 16px; }
+    .card.wide h2 { font-size: 18px; } .card.wide p.sub { margin-bottom: 4px; font-size: 13px; }
+    .card.wide .row { margin: 8px 0; } .card.wide .label { margin-bottom: 4px; }
+    .card.wide .seg button, .card.wide .btn { min-height: 38px; padding: 7px 12px; font-size: 15px; }
+    .card.wide .btn { margin-top: 7px; } .cols > div > .btn:first-child { margin-top: 8px; }
+    .card.wide .info { margin-top: 8px; }
+  }
   .card { background: var(--panel); border-radius: 20px; padding: 22px 24px; width: min(420px, calc(100vw - 32px));
     max-height: calc(100vh - 32px); overflow: auto; box-shadow: 0 10px 40px rgba(60, 50, 40, .18); }
   .card h2 { margin: 0 0 4px; font-size: 21px; font-weight: 600; }
@@ -29,12 +51,12 @@
   .btn.primary { background: var(--accent); color: #fbf8f1; }
   .btn.danger { background: #ead6cf; }
   .info { font-size: 13px; color: var(--muted); margin-top: 14px; }
-  #install { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; padding: 16px;
+  #install { position: fixed; inset: 0; z-index: 10; display: none; align-items: center; justify-content: center; padding: 16px;
     background: rgba(77, 88, 120, .35); font: 16px/1.45 -apple-system, system-ui, sans-serif; color: var(--ink); }
   #install.open { display: flex; }
   #install .card ol { margin: 8px 0 4px; padding-left: 22px; }
   #install .card li { margin: 4px 0; }
-  #rotate { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+  #rotate { position: fixed; inset: 0; z-index: 10; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
     background: linear-gradient(#a9c3d6, #e4eadf 55%, #a9c08e 56%); color: var(--ink); font: 17px/1.4 -apple-system, system-ui, sans-serif; text-align: center; }
   #rotate svg { width: 120px; height: 120px; }
   #rotate .ph { transform-origin: 60px 60px; animation: turn 4s ease-in-out infinite; }
@@ -49,6 +71,11 @@
 </head>
 <body>
 <canvas id="meadow" aria-label="Тихая полянка"></canvas>
+
+<div id="menuBtn" aria-label="Меню для взрослых: держать 2 секунды" role="button">
+  <svg viewBox="0 0 46 46" aria-hidden="true"><circle class="ring" cx="23" cy="23" r="20"/>
+    <path class="bars" d="M15 17h16M15 23h16M15 29h16"/></svg>
+</div>
 
 <div id="rotate" aria-live="polite">
   <svg viewBox="0 0 120 120" aria-hidden="true"><g class="ph"><rect x="38" y="18" width="44" height="84" rx="10" fill="#f4efe4" stroke="#86a77f" stroke-width="4"/><circle cx="60" cy="60" r="9" fill="#efd8a1"/></g></svg>
@@ -69,20 +96,24 @@
 </div>
 
 <div id="parent" role="dialog" aria-modal="true" aria-labelledby="pt">
-  <div class="card">
+  <div class="card wide">
     <h2 id="pt">Для взрослых</h2>
-    <p class="sub">Это меню открывается, если 3 секунды держать палец в левом верхнем углу.</p>
-    <div class="row"><div class="label">Длительность дня (потом наступает ночь)</div>
-      <div class="seg" id="p-day"></div></div>
-    <div class="row"><div class="label">Звук</div>
-      <div class="seg" id="p-sound"></div></div>
-    <div class="row">
-      <button class="btn primary" id="p-close">Вернуться к игре</button>
-      <button class="btn" id="p-full">Во весь экран</button>
-      <button class="btn" id="p-newday">Новое утро: цветы отцветут, подарки останутся</button>
-      <button class="btn danger" id="p-reset">Начать всю игру заново</button>
+    <p class="sub">Меню открывается, если 2 секунды держать кнопку ≡ в правом верхнем углу.</p>
+    <div class="cols">
+      <div>
+        <div class="row"><div class="label">Длительность дня (потом наступает ночь)</div>
+          <div class="seg" id="p-day"></div></div>
+        <div class="row"><div class="label">Звук</div>
+          <div class="seg" id="p-sound"></div></div>
+        <div class="info" id="p-info"></div>
+      </div>
+      <div>
+        <button class="btn primary" id="p-close">Вернуться к игре</button>
+        <button class="btn danger" id="p-reset">Начать всю игру заново</button>
+        <button class="btn" id="p-newday">Новое утро: цветы отцветут, подарки останутся</button>
+        <button class="btn" id="p-full">Во весь экран</button>
+      </div>
     </div>
-    <div class="info" id="p-info"></div>
   </div>
 </div>
 
@@ -387,7 +418,10 @@ Meadow.C = {
     canvas.addEventListener('pointerleave', cancelHold);
     // no zoom / scroll / context menu / long-press callouts
     ['touchstart', 'touchmove', 'gesturestart', 'contextmenu', 'dblclick'].forEach(ev =>
-      document.addEventListener(ev, e => { if (e.target === canvas || ev !== 'touchstart') e.preventDefault(); }, { passive: false }));
+      document.addEventListener(ev, e => {
+        if (ev === 'touchmove' && e.target && e.target.closest && e.target.closest('.card')) return;   // menus may scroll
+        if (e.target === canvas || ev !== 'touchstart') e.preventDefault();
+      }, { passive: false }));
   }
 
   /* ---------------- rendering ---------------- */
@@ -6154,6 +6188,20 @@ Meadow.C = {
 
   window.addEventListener('DOMContentLoaded', () => {
     $('p-close').onclick = close;
+    // Visible menu button: a child's quick tap does nothing; a grown-up holds it for 2 s (a ring fills up).
+    const mb = $('menuBtn');
+    if (mb) {
+      let tm = null;
+      const stop = () => { if (tm) { clearTimeout(tm); tm = null; } mb.classList.remove('hold'); };
+      mb.addEventListener('pointerdown', e => {
+        e.preventDefault(); e.stopPropagation();
+        stop(); void mb.offsetWidth; mb.classList.add('hold');
+        try { mb.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+        tm = setTimeout(() => { tm = null; mb.classList.remove('hold'); M.openParentMenu(); }, 2000);
+      });
+      ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => mb.addEventListener(ev, stop));
+      mb.addEventListener('contextmenu', e => e.preventDefault());
+    }
     $('parent').addEventListener('pointerdown', e => { if (e.target === $('parent')) close(); });
     $('p-full').onclick = () => {
       const el = document.documentElement;
