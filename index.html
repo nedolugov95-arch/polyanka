@@ -5964,6 +5964,10 @@ Meadow.C = {
 
   function chooseWish() {
     const all = gardenAll(), fl = gardenFlowers();
+    if (!canPlant()) {                      // every bed is busy: ask only for something that is growing here
+      const pr = presentSpecies(), pd = pr.filter(s => s !== lastWish);
+      if (pr.length) return { species: (pd.length ? pd : pr)[0], prefer: false };
+    }
     const ok = s => s && s !== 'magic' && s !== 'dandelion' ? true : false;
     // (a) 60 %: something that is already blooming
     if (M.chance(0.6)) {
@@ -5982,6 +5986,59 @@ Meadow.C = {
     let pool = seen.length ? seen : speciesList();
     const pd = pool.filter(s => s !== lastWish);
     return { species: M.pick(pd.length ? pd : pool), prefer: true };
+  }
+
+
+  /* ---- keep every wish possible (bug fix: a guest asked for a flower that wasn't in the garden while all
+     beds were full of other flowers, so there was nowhere to plant it) ---- */
+  function canPlant() {          // a bed is free, or will free itself (seed head to tap / a flower wilting)
+    let es = [];
+    try { es = M.garden && M.garden.emptySpots ? (M.garden.emptySpots() || []) : []; } catch (e) { es = []; }
+    return es.length > 0 || gardenAll().some(p => p.stage === 5 || p.wilting);
+  }
+  function presentSpecies() {    // living, givable-or-will-be flowers in the beds (a multiset), bloomed first
+    const all = gardenAll().filter(p => p.stage <= 4 && !p.wilting && p.species !== 'dandelion');
+    return all.filter(p => p.bloomed).map(p => p.species).concat(all.filter(p => !p.bloomed).map(p => p.species));
+  }
+  function unobtainable(need) {  // indexes of wished flowers that can no longer be got
+    if (canPlant()) return [];
+    const pool = presentSpecies(), out = [];
+    need.forEach((s, i) => { const j = pool.indexOf(s); if (j >= 0) pool.splice(j, 1); else out.push(i); });
+    return out;
+  }
+  function spareSpecies(need, bad) {   // present flowers not already promised to the good wishes, bloomed first
+    const pool = presentSpecies();
+    need.forEach((s, i) => { if (bad.indexOf(i) < 0) { const j = pool.indexOf(s); if (j >= 0) pool.splice(j, 1); } });
+    return pool;
+  }
+  /* the guest gently changes its mind to flowers that are actually growing */
+  function rethink(G) {
+    const W = M.wish; if (!W) return;
+    if (W.bouquet && Array.isArray(W.need)) {
+      const bad = unobtainable(W.need); if (!bad.length) return;
+      const pool = spareSpecies(W.need, bad);
+      bad.slice().sort((a, b) => b - a).forEach(i => {
+        const old = W.need[i], it = bub.items.find(q => q.sp === old && !q.dying);
+        if (it) it.dying = true;
+        if (pool.length) { const s = pool.shift(); W.need[i] = s; bub.items.push({ sp: s, col: colorFor(s), a: 0, ang: null, dying: false }); }
+        else W.need.splice(i, 1);
+      });
+      if (!W.need.length) {
+        if (G.held.length) { M.wish = null; G.st = 'bq'; G.t = 0; G.bqMode = 'full'; G.emitted = 0; G.wrapA = 0; M.sound('bouquet', { x: G.x }); }
+        else startPartial(G);
+        return;
+      }
+      W.species = W.need[0];
+    } else {
+      const pool = spareSpecies([W.species], [0]);
+      if (!pool.length) return;
+      const s = pool[0];
+      W.species = s; lastWish = s;
+      bub.sp = s; bub.col = colorFor(s); bub.a = 0;      // the bubble fades out and back in with the new flower
+    }
+    if (M.garden) M.garden.preferNext = null;
+    hint = null; hintNext = G.waited + 3;
+    G.bounce = 0; M.sound('hello', { x: G.x });
   }
 
   /* the "bag": all 10 kinds shuffled, taken one by one, refilled when empty, never the same kind twice in a row */
@@ -6052,9 +6109,18 @@ Meadow.C = {
       G.held = []; G.got = 0; G.wrapA = 0;
       const delivered = Math.floor(Number(M.state.delivered) || 0);
       bub.items = []; bub.bq = false;
+      let need = [];
       if (delivered >= 2 && M.chance(0.35)) {
         const n = delivered < 10 ? 2 : (M.chance(0.5) ? 2 : 3);
-        const need = chooseBouquet(n);
+        need = chooseBouquet(n);
+        const bad = unobtainable(need);
+        if (bad.length) {                          // all beds busy: build it only from flowers that are here
+          const pool = spareSpecies(need, bad);
+          bad.slice().sort((a, b) => b - a).forEach(i => { if (pool.length) need[i] = pool.shift(); else need.splice(i, 1); });
+        }
+        if (need.length < 2) need = [];
+      }
+      if (need.length >= 2) {
         G.bqN = need.length;
         M.wish = { species: need[0], need: need.slice(), bouquet: true, x: px, y: py, r: 95 };
         lastWish = need[0];
@@ -6242,7 +6308,14 @@ Meadow.C = {
     const want = visit && M.wish ? 1 : 0;
     bub.a = M.clamp(bub.a + (want ? dt : -dt * 1.2));
     updateBubbleItems(dt);
-    if (want && M.wish.bouquet) {             // keep nudging the garden toward a missing flower
+    if (visit && visit.st === 'sit' && M.wish && visit.role === 'visit') {   // a wish became impossible? (4 s, so flights land first)
+      const W = M.wish;
+      if (unobtainable(Array.isArray(W.need) ? W.need : [W.species]).length) {
+        visit.stuckT = (visit.stuckT || 0) + dt;
+        if (visit.stuckT > 4) { visit.stuckT = 0; rethink(visit); }
+      } else visit.stuckT = 0;
+    }
+    if (want && M.wish && M.wish.bouquet) {   // keep nudging the garden toward a missing flower
       prefT -= dt;
       if (prefT <= 0) { prefT = 1.5; if (M.garden && !M.garden.preferNext) reassertPrefer(); }
     }
